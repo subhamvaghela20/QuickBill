@@ -72,38 +72,18 @@ export const OrderHistoryScreen: React.FC = () => {
   };
 
   const handleSharePurchaseOrder = async (po: PurchaseOrder) => {
-    let msg = `🛒 *PURCHASE ORDER*\n`;
-    if (po.shopName) {
-      msg += `🏪 *To:* *${po.shopName}*\n`;
-    }
-    msg += `📌 *Date:* *${formatDate(po.date)}*\n`;
-    msg += `━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `📋 *ORDERED ITEMS LIST:*\n`;
-    msg += `━━━━━━━━━━━━━━━━━━━━\n`;
+    const formattedDate = formatDate(po.date);
+    const headerTitle = po.shopName?.trim()
+      ? `*ORDER - ${po.shopName.trim()}* (${formattedDate})`
+      : `*ORDER* (${formattedDate})`;
 
-    po.items.forEach((item, index) => {
-      let line = `🔹 *${index + 1}. ${item.productName.toUpperCase()}*  ➤  *${formatQuantityWithUnit(
-        item.quantityKg,
-        item.unit
-      )}*`;
-      if (item.ratePerKg && item.ratePerKg > 0) {
-        line += `  (@ ${formatRateWithUnit(item.ratePerKg, item.unit)})`;
-      }
-      if (item.totalAmount && item.totalAmount > 0) {
-        line += `  = *${formatINR(item.totalAmount)}*`;
-      }
-      msg += `${line}\n`;
+    let msg = `${headerTitle}\n\n`;
+
+    po.items.forEach((item) => {
+      msg += `• ${item.productName} : ${formatQuantityWithUnit(item.quantityKg, item.unit)}\n`;
     });
 
-    msg += `━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `📊 *Total Items:* *${po.items.length}*  |  *Weight:* *${formatWeight(po.totalWeightKg)}*\n`;
-    if (po.totalAmount && po.totalAmount > 0) {
-      msg += `💰 *Total Order Value:* *${formatINR(po.totalAmount)}*\n`;
-    }
-    if (po.notes) {
-      msg += `📝 *Notes:* _${po.notes}_\n`;
-    }
-    msg += `\n_Please prepare and confirm availability. Thank you!_`;
+    msg += `\nTotal: ${po.items.length} items (${formatWeight(po.totalWeightKg)})`;
 
     const whatsappUrl = `whatsapp://send?text=${encodeURIComponent(msg)}`;
 

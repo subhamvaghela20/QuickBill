@@ -149,28 +149,19 @@ export const ShopOrderScreen: React.FC = () => {
   };
 
   const generateWhatsAppMessage = () => {
-    let msg = `🛒 *PURCHASE ORDER*\n`;
-    if (shopName.trim()) {
-      msg += `🏪 *To:* *${shopName.trim()}*\n`;
-    }
-    msg += `📌 *Date:* *${formatDate(orderDate)}*\n`;
-    msg += `━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `📋 *ORDERED ITEMS LIST:*\n`;
-    msg += `━━━━━━━━━━━━━━━━━━━━\n`;
+    const formattedDate = formatDate(orderDate);
+    const headerTitle = shopName.trim()
+      ? `*ORDER - ${shopName.trim()}* (${formattedDate})`
+      : `*ORDER* (${formattedDate})`;
 
-    orderItems.forEach((item, index) => {
-      msg += `🔹 *${index + 1}. ${item.productName.toUpperCase()}*  ➤  *${formatQuantityWithUnit(
-        item.quantityKg,
-        item.unit
-      )}*\n`;
+    let msg = `${headerTitle}\n\n`;
+
+    orderItems.forEach((item) => {
+      msg += `• ${item.productName} : ${formatQuantityWithUnit(item.quantityKg, item.unit)}\n`;
     });
 
-    msg += `━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `📊 *Total Items:* *${orderItems.length}*\n`;
-    if (notes.trim()) {
-      msg += `📝 *Notes:* _${notes.trim()}_\n`;
-    }
-    msg += `\n_Please prepare and confirm availability. Thank you!_`;
+    const totalWeight = orderItems.reduce((acc, item) => acc + item.quantityKg, 0);
+    msg += `\nTotal: ${orderItems.length} items (${formatWeight(totalWeight)})`;
 
     return msg;
   };
