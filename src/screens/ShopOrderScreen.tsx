@@ -421,29 +421,57 @@ export const ShopOrderScreen: React.FC = () => {
           </View>
 
           {/* Quick Preset Buttons */}
+          <Text style={styles.presetsLabel}>Quick Quantity:</Text>
           <View style={styles.presetsRow}>
             {(activeUnit === 'Bag'
               ? [
                   { label: '1 Bag', val: 1 },
                   { label: '2 Bags', val: 2 },
+                  { label: '3 Bags', val: 3 },
+                  { label: '4 Bags', val: 4 },
                   { label: '5 Bags', val: 5 },
+                  { label: '6 Bags', val: 6 },
+                  { label: '7 Bags', val: 7 },
+                  { label: '8 Bags', val: 8 },
+                  { label: '9 Bags', val: 9 },
                   { label: '10 Bags', val: 10 },
+                  { label: '15 Bags', val: 15 },
                   { label: '20 Bags', val: 20 },
+                  { label: '25 Bags', val: 25 },
+                  { label: '50 Bags', val: 50 },
                 ]
               : activeUnit === 'Tin'
               ? [
                   { label: '1 Tin', val: 1 },
                   { label: '2 Tins', val: 2 },
                   { label: '3 Tins', val: 3 },
+                  { label: '4 Tins', val: 4 },
                   { label: '5 Tins', val: 5 },
+                  { label: '6 Tins', val: 6 },
+                  { label: '7 Tins', val: 7 },
+                  { label: '8 Tins', val: 8 },
+                  { label: '9 Tins', val: 9 },
                   { label: '10 Tins', val: 10 },
+                  { label: '15 Tins', val: 15 },
+                  { label: '20 Tins', val: 20 },
                 ]
               : [
+                  { label: '250g', val: 0.25 },
+                  { label: '500g', val: 0.5 },
                   { label: '1 kg', val: 1 },
                   { label: '2 kg', val: 2 },
+                  { label: '3 kg', val: 3 },
+                  { label: '4 kg', val: 4 },
                   { label: '5 kg', val: 5 },
+                  { label: '6 kg', val: 6 },
+                  { label: '7 kg', val: 7 },
+                  { label: '8 kg', val: 8 },
+                  { label: '9 kg', val: 9 },
                   { label: '10 kg', val: 10 },
+                  { label: '15 kg', val: 15 },
+                  { label: '20 kg', val: 20 },
                   { label: '25 kg', val: 25 },
+                  { label: '50 kg', val: 50 },
                 ]
             ).map((preset) => (
               <TouchableOpacity
@@ -918,6 +946,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#64748b',
+  },
+  presetsLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748b',
+    marginBottom: 6,
   },
   presetsRow: {
     flexDirection: 'row',
