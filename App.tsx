@@ -1,11 +1,15 @@
-import React, { useState, Component, ErrorInfo, ReactNode } from 'react';
+import React, { useState, useEffect, useRef, Component, ErrorInfo, ReactNode } from 'react';
 import {
   ActivityIndicator,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -63,9 +67,37 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 }
 
 type Tab = 'new_order' | 'history' | 'products';
+const TABS: Tab[] = ['new_order', 'history', 'products'];
 
 function MainContent() {
   const [activeTab, setActiveTab] = useState<Tab>('new_order');
+  const scrollViewRef = useRef<ScrollView>(null);
+  const { width: windowWidth } = useWindowDimensions();
+  const [contentWidth, setContentWidth] = useState(windowWidth);
+
+  // Keep scroll position aligned if dimensions change (e.g. orientation)
+  useEffect(() => {
+    const index = TABS.indexOf(activeTab);
+    if (index >= 0 && scrollViewRef.current) {
+      scrollViewRef.current.scrollTo({ x: index * contentWidth, animated: false });
+    }
+  }, [contentWidth]);
+
+  const handleTabPress = (tab: Tab) => {
+    const index = TABS.indexOf(tab);
+    if (index >= 0) {
+      setActiveTab(tab);
+      scrollViewRef.current?.scrollTo({ x: index * contentWidth, animated: true });
+    }
+  };
+
+  const handleMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const offsetX = e.nativeEvent.contentOffset.x;
+    const index = Math.round(offsetX / contentWidth);
+    if (index >= 0 && index < TABS.length) {
+      setActiveTab(TABS[index]);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
@@ -97,7 +129,7 @@ function MainContent() {
         <View style={styles.glassTabBar}>
           <TouchableOpacity
             style={[styles.glassTabItem, activeTab === 'new_order' && styles.glassTabItemActive]}
-            onPress={() => setActiveTab('new_order')}
+            onPress={() => handleTabPress('new_order')}
             activeOpacity={0.8}
           >
             <Ionicons
@@ -117,7 +149,7 @@ function MainContent() {
 
           <TouchableOpacity
             style={[styles.glassTabItem, activeTab === 'history' && styles.glassTabItemActive]}
-            onPress={() => setActiveTab('history')}
+            onPress={() => handleTabPress('history')}
             activeOpacity={0.8}
           >
             <Ionicons
@@ -137,7 +169,7 @@ function MainContent() {
 
           <TouchableOpacity
             style={[styles.glassTabItem, activeTab === 'products' && styles.glassTabItemActive]}
-            onPress={() => setActiveTab('products')}
+            onPress={() => handleTabPress('products')}
             activeOpacity={0.8}
           >
             <Ionicons
@@ -157,11 +189,40 @@ function MainContent() {
         </View>
       </View>
 
-      {/* Screen Content */}
-      <View style={styles.content}>
-        {activeTab === 'new_order' && <ShopOrderScreen />}
-        {activeTab === 'history' && <OrderHistoryScreen />}
-        {activeTab === 'products' && <ProductsScreen />}
+      {/* Horizontal Swipeable Paging Content */}
+      <View
+        style={styles.content}
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          if (w > 0 && Math.abs(w - contentWidth) > 1) {
+            setContentWidth(w);
+          }
+        }}
+      >
+        <ScrollView
+          ref={scrollViewRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          bounces={false}
+          scrollEventThrottle={16}
+          directionalLockEnabled
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          onMomentumScrollEnd={handleMomentumScrollEnd}
+          style={styles.swipeScrollView}
+          contentContainerStyle={{ width: contentWidth * 3 }}
+        >
+          <View style={{ width: contentWidth, flex: 1 }}>
+            <ShopOrderScreen />
+          </View>
+          <View style={{ width: contentWidth, flex: 1 }}>
+            <OrderHistoryScreen />
+          </View>
+          <View style={{ width: contentWidth, flex: 1 }}>
+            <ProductsScreen />
+          </View>
+        </ScrollView>
       </View>
     </SafeAreaView>
   );
@@ -300,6 +361,9 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     backgroundColor: '#f8fafc',
+  },
+  swipeScrollView: {
+    flex: 1,
   },
   errorFallbackContainer: {
     flex: 1,
