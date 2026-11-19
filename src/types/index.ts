@@ -1,12 +1,32 @@
 export type ProductUnit = 'kg' | 'Bag' | 'Tin' | string;
 
+export interface PriceHistoryEntry {
+  id: string;
+  date: string; // DD-MM-YYYY
+  rate: number;
+  previousRate?: number;
+  diff?: number;
+  diffPercent?: number;
+  orderNumber?: string;
+  orderId?: string;
+  shopName?: string;
+  totalAmount?: number;
+  quantity?: number;
+  unit?: ProductUnit;
+  createdAt: string;
+  source?: 'order' | 'manual';
+}
+
 export interface Product {
   id: string;
   name: string;
   category?: string;
   defaultRatePerKg?: number;
+  previousRatePerKg?: number;
+  previousPriceDate?: string;
   unit: ProductUnit;
   lastUpdated: string;
+  priceHistory?: PriceHistoryEntry[];
 }
 
 export interface BillItem {
@@ -40,6 +60,11 @@ export interface PurchaseOrderItem {
   productName: string;
   quantityKg: number;
   unit?: ProductUnit;
+  totalAmount?: number;
+  ratePerKg?: number;
+  previousRatePerKg?: number;
+  priceDiffPerKg?: number;
+  priceDiffPercent?: number;
 }
 
 export interface PurchaseOrder {
@@ -49,6 +74,7 @@ export interface PurchaseOrder {
   shopName?: string;
   items: PurchaseOrderItem[];
   totalWeightKg: number;
+  totalAmount?: number;
   createdAt: string;
   notes?: string;
 }

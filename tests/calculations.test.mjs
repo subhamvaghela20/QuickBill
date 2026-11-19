@@ -73,6 +73,10 @@ test('calculateItemTotal calculates rate * qty correctly', () => {
 test('calculateRateFromTotal reverses total / qty accurately', () => {
   assert.equal(calculateRateFromTotal(100, 2.5), 40);
   assert.equal(calculateRateFromTotal(212.5, 0.25), 850);
+  // User example: 3kg Desi Chana ordered, total value 180 added -> rate is 60/kg
+  assert.equal(calculateRateFromTotal(180, 3), 60);
+  // Bag unit example: 2 bags ordered, total value 2400 added -> rate is 1200/bag
+  assert.equal(calculateRateFromTotal(2400, 2), 1200);
 });
 
 test('calculatePriceDiff correctly detects increased rate', () => {

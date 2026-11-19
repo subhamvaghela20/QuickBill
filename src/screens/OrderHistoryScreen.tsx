@@ -14,8 +14,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { PurchaseOrder } from '../types';
-import { formatDate, formatQuantityWithUnit, formatWeight } from '../utils/formatters';
+import {
+  formatDate,
+  formatINR,
+  formatQuantityWithUnit,
+  formatRateWithUnit,
+  formatWeight,
+} from '../utils/formatters';
 import { ShopOrderModal } from '../components/ShopOrderModal';
+import { OrderValueModal } from '../components/OrderValueModal';
 
 export const OrderHistoryScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -26,6 +33,10 @@ export const OrderHistoryScreen: React.FC = () => {
   // Purchase order edit modal state
   const [orderToEdit, setOrderToEdit] = useState<PurchaseOrder | null>(null);
   const [editOrderModalVisible, setEditOrderModalVisible] = useState(false);
+
+  // Order value modal state
+  const [orderForValueModal, setOrderForValueModal] = useState<PurchaseOrder | null>(null);
+  const [valueModalVisible, setValueModalVisible] = useState(false);
 
   // Filter purchase orders
   const filteredPurchases = purchaseOrders.filter((po) => {
@@ -71,14 +82,24 @@ export const OrderHistoryScreen: React.FC = () => {
     msg += `━━━━━━━━━━━━━━━━━━━━\n`;
 
     po.items.forEach((item, index) => {
-      msg += `🔹 *${index + 1}. ${item.productName.toUpperCase()}*  ➤  *${formatQuantityWithUnit(
+      let line = `🔹 *${index + 1}. ${item.productName.toUpperCase()}*  ➤  *${formatQuantityWithUnit(
         item.quantityKg,
         item.unit
-      )}*\n`;
+      )}*`;
+      if (item.ratePerKg && item.ratePerKg > 0) {
+        line += `  (@ ${formatRateWithUnit(item.ratePerKg, item.unit)})`;
+      }
+      if (item.totalAmount && item.totalAmount > 0) {
+        line += `  = *${formatINR(item.totalAmount)}*`;
+      }
+      msg += `${line}\n`;
     });
 
     msg += `━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `📊 *Total Items:* *${po.items.length}*\n`;
+    msg += `📊 *Total Items:* *${po.items.length}*  |  *Weight:* *${formatWeight(po.totalWeightKg)}*\n`;
+    if (po.totalAmount && po.totalAmount > 0) {
+      msg += `💰 *Total Order Value:* *${formatINR(po.totalAmount)}*\n`;
+    }
     if (po.notes) {
       msg += `📝 *Notes:* _${po.notes}_\n`;
     }
@@ -134,9 +155,17 @@ export const OrderHistoryScreen: React.FC = () => {
         renderItem={({ item }) => (
           <View style={styles.purchaseCard}>
             <View style={styles.cardHeader}>
-              <View style={styles.poNumberBadge}>
-                <Ionicons name="cart" size={14} color="#16a34a" />
-                <Text style={styles.poNumberText}>{item.orderNumber}</Text>
+              <View style={styles.headerLeftBadgeGroup}>
+                <View style={styles.poNumberBadge}>
+                  <Ionicons name="cart" size={14} color="#16a34a" />
+                  <Text style={styles.poNumberText}>{item.orderNumber}</Text>
+                </View>
+                {item.totalAmount && item.totalAmount > 0 ? (
+                  <View style={styles.orderTotalBadge}>
+                    <Ionicons name="cash" size={12} color="#0f766e" />
+                    <Text style={styles.orderTotalBadgeText}>{formatINR(item.totalAmount)}</Text>
+                  </View>
+                ) : null}
               </View>
               <View style={styles.dateContainer}>
                 <Ionicons name="calendar-outline" size={14} color="#64748b" />
@@ -155,10 +184,24 @@ export const OrderHistoryScreen: React.FC = () => {
             <View style={styles.productsList}>
               {item.items.map((it, idx) => (
                 <View key={idx} style={styles.purchaseItemLine}>
-                  <Text style={styles.purchaseItemName}>• {it.productName}</Text>
-                  <Text style={styles.purchaseItemWeight}>
-                    {formatQuantityWithUnit(it.quantityKg, it.unit)}
-                  </Text>
+                  <View style={{ flex: 1, paddingRight: 6 }}>
+                    <Text style={styles.purchaseItemName}>• {it.productName}</Text>
+                    {it.ratePerKg && it.ratePerKg > 0 ? (
+                      <Text style={styles.purchaseItemRateTag}>
+                        @ {formatRateWithUnit(it.ratePerKg, it.unit || 'kg')}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.purchaseItemWeight}>
+                      {formatQuantityWithUnit(it.quantityKg, it.unit)}
+                    </Text>
+                    {it.totalAmount && it.totalAmount > 0 ? (
+                      <Text style={styles.purchaseItemAmountTag}>
+                        = {formatINR(it.totalAmount)}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
               ))}
             </View>
@@ -177,6 +220,37 @@ export const OrderHistoryScreen: React.FC = () => {
               </Text>
 
               <View style={styles.actionButtons}>
+                {/* Add/Edit Order Value */}
+                <TouchableOpacity
+                  style={[
+                    styles.valueActionBtn,
+                    item.totalAmount && item.totalAmount > 0
+                      ? styles.valueActionBtnFilled
+                      : styles.valueActionBtnOutline,
+                  ]}
+                  onPress={() => {
+                    setOrderForValueModal(item);
+                    setValueModalVisible(true);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="calculator"
+                    size={13}
+                    color={item.totalAmount && item.totalAmount > 0 ? '#15803d' : '#0284c7'}
+                  />
+                  <Text
+                    style={[
+                      styles.valueActionBtnText,
+                      item.totalAmount && item.totalAmount > 0
+                        ? styles.valueActionBtnTextFilled
+                        : styles.valueActionBtnTextOutline,
+                    ]}
+                  >
+                    {item.totalAmount && item.totalAmount > 0 ? 'Edit ₹' : '+ Value'}
+                  </Text>
+                </TouchableOpacity>
+
                 {/* Share to WhatsApp */}
                 <TouchableOpacity
                   style={styles.shareWhatsAppBtn}
@@ -230,6 +304,18 @@ export const OrderHistoryScreen: React.FC = () => {
             setOrderToEdit(null);
           }}
           orderToEdit={orderToEdit}
+        />
+      )}
+
+      {/* Order Value & Item Price Calculator Modal */}
+      {orderForValueModal && (
+        <OrderValueModal
+          visible={valueModalVisible}
+          order={orderForValueModal}
+          onClose={() => {
+            setValueModalVisible(false);
+            setOrderForValueModal(null);
+          }}
         />
       )}
     </View>
@@ -286,6 +372,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
   },
+  headerLeftBadgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   poNumberBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -299,6 +390,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#15803d',
+  },
+  orderTotalBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ccfbf1',
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 6,
+    gap: 3,
+  },
+  orderTotalBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0f766e',
   },
   dateContainer: {
     flexDirection: 'row',
@@ -329,7 +434,7 @@ const styles = StyleSheet.create({
   },
   productsList: {
     marginBottom: 10,
-    gap: 4,
+    gap: 6,
   },
   purchaseItemLine: {
     flexDirection: 'row',
@@ -341,12 +446,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: '#1e293b',
-    flex: 1,
+  },
+  purchaseItemRateTag: {
+    fontSize: 11,
+    color: '#0369a1',
+    fontWeight: '600',
+    marginTop: 1,
   },
   purchaseItemWeight: {
     fontSize: 13,
     fontWeight: '700',
     color: '#0f172a',
+  },
+  purchaseItemAmountTag: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#16a34a',
+    marginTop: 1,
   },
   notesRow: {
     flexDirection: 'row',
@@ -379,6 +495,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  valueActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 3,
+  },
+  valueActionBtnOutline: {
+    backgroundColor: '#f0f9ff',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+  },
+  valueActionBtnFilled: {
+    backgroundColor: '#dcfce7',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  valueActionBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  valueActionBtnTextOutline: {
+    color: '#0284c7',
+  },
+  valueActionBtnTextFilled: {
+    color: '#15803d',
   },
   shareWhatsAppBtn: {
     flexDirection: 'row',
@@ -426,3 +570,4 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 });
+

@@ -13,6 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { Product, ProductUnit } from '../types';
 import { formatDate, formatINR, formatQuantityWithUnit, formatRateWithUnit } from '../utils/formatters';
+import { calculatePriceDiff } from '../utils/calculations';
+import { PriceDiffBadge } from '../components/PriceDiffBadge';
 
 export const ProductsScreen: React.FC = () => {
   const { products, purchaseOrders, addProduct, updateProduct, deleteProduct, clearProducts } = useApp();
@@ -29,6 +31,10 @@ export const ProductsScreen: React.FC = () => {
   const [editProdRate, setEditProdRate] = useState('');
   const [editProdUnit, setEditProdUnit] = useState<ProductUnit>('kg');
   const [editProdCategory, setEditProdCategory] = useState('Vegetables');
+
+  // Selected product to inspect price trend & orders
+  const [inspectProduct, setInspectProduct] = useState<Product | null>(null);
+  const [inspectTab, setInspectTab] = useState<'prices' | 'orders'>('prices');
 
   const handleOpenEdit = (prod: Product) => {
     setEditProduct(prod);
@@ -80,9 +86,6 @@ export const ProductsScreen: React.FC = () => {
     );
   };
 
-  // Selected product to inspect price trend
-  const [inspectProduct, setInspectProduct] = useState<Product | null>(null);
-
   const filteredProducts = products.filter((p) =>
     p.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
   );
@@ -102,7 +105,15 @@ export const ProductsScreen: React.FC = () => {
 
   // Find all historical purchase order occurrences of the inspected product
   const getProductOrderHistory = (productId: string, productName: string) => {
-    const history: { date: string; orderNumber: string; shopName?: string; quantityKg: number; unit?: ProductUnit }[] = [];
+    const history: {
+      date: string;
+      orderNumber: string;
+      shopName?: string;
+      quantityKg: number;
+      unit?: ProductUnit;
+      ratePerKg?: number;
+      totalAmount?: number;
+    }[] = [];
     const norm = productName.trim().toLowerCase();
 
     purchaseOrders.forEach((po) => {
@@ -118,6 +129,8 @@ export const ProductsScreen: React.FC = () => {
           shopName: po.shopName,
           quantityKg: item.quantityKg,
           unit: item.unit,
+          ratePerKg: item.ratePerKg,
+          totalAmount: item.totalAmount,
         });
       }
     });
@@ -165,7 +178,10 @@ export const ProductsScreen: React.FC = () => {
           <View style={styles.productCard}>
             <TouchableOpacity
               style={styles.productCardContent}
-              onPress={() => setInspectProduct(item)}
+              onPress={() => {
+                setInspectProduct(item);
+                setInspectTab('prices');
+              }}
               activeOpacity={0.7}
             >
               <View style={styles.productIcon}>
@@ -174,12 +190,26 @@ export const ProductsScreen: React.FC = () => {
               <View style={{ flex: 1 }}>
                 <Text style={styles.productName}>{item.name}</Text>
                 <Text style={styles.categoryText}>
-                  {item.category || 'General'} • Unit: <Text style={{ fontWeight: '700', color: '#0f172a' }}>{item.unit || 'kg'}</Text>
+                  {item.category || 'General'} • Unit:{' '}
+                  <Text style={{ fontWeight: '700', color: '#0f172a' }}>{item.unit || 'kg'}</Text>
                 </Text>
                 {item.defaultRatePerKg ? (
-                  <Text style={styles.rateText}>
-                    {formatRateWithUnit(item.defaultRatePerKg, item.unit)}
-                  </Text>
+                  <View style={styles.rateDiffGroup}>
+                    <Text style={styles.rateText}>
+                      {formatRateWithUnit(item.defaultRatePerKg, item.unit)}
+                    </Text>
+                    {item.previousRatePerKg !== undefined && item.previousRatePerKg > 0 ? (
+                      <PriceDiffBadge
+                        diffResult={calculatePriceDiff(
+                          item.defaultRatePerKg,
+                          item.previousRatePerKg,
+                          item.previousPriceDate
+                        )}
+                        unit={item.unit}
+                        compact
+                      />
+                    ) : null}
+                  </View>
                 ) : (
                   <Text style={styles.noRateText}>No default rate</Text>
                 )}
@@ -190,7 +220,10 @@ export const ProductsScreen: React.FC = () => {
             <View style={styles.productActionsRow}>
               <TouchableOpacity
                 style={styles.actionBtn}
-                onPress={() => setInspectProduct(item)}
+                onPress={() => {
+                  setInspectProduct(item);
+                  setInspectTab('prices');
+                }}
               >
                 <Ionicons name="trending-up" size={17} color="#0f172a" />
               </TouchableOpacity>
@@ -222,7 +255,7 @@ export const ProductsScreen: React.FC = () => {
         }
       />
 
-      {/* Order History Inspection Modal */}
+      {/* Price Changes & Order History Inspection Modal */}
       {inspectProduct && (
         <Modal
           visible={!!inspectProduct}
@@ -233,45 +266,202 @@ export const ProductsScreen: React.FC = () => {
           <View style={styles.modalOverlay}>
             <View style={styles.trendCard}>
               <View style={styles.trendHeader}>
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.trendTitle}>{inspectProduct.name}</Text>
-                  <Text style={styles.trendSubtitle}>Past Order History</Text>
+                  <Text style={styles.trendSubtitle}>
+                    {inspectProduct.category || 'General'} • Unit: {inspectProduct.unit || 'kg'}
+                  </Text>
                 </View>
-                <TouchableOpacity onPress={() => setInspectProduct(null)}>
+                <TouchableOpacity onPress={() => setInspectProduct(null)} style={{ padding: 4 }}>
                   <Ionicons name="close" size={24} color="#64748b" />
                 </TouchableOpacity>
               </View>
 
-              <FlatList
-                data={getProductOrderHistory(inspectProduct.id, inspectProduct.name)}
-                keyExtractor={(item, index) => index.toString()}
-                contentContainerStyle={{ padding: 16 }}
-                renderItem={({ item }) => (
-                  <View style={styles.trendRow}>
-                    <View>
-                      <Text style={styles.trendDate}>{formatDate(item.date)}</Text>
-                      <Text style={styles.trendBill}>Order {item.orderNumber}</Text>
-                      {item.shopName ? (
-                        <Text style={{ fontSize: 11, color: '#64748b', marginTop: 1 }}>
-                          🏪 {item.shopName}
-                        </Text>
-                      ) : null}
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f172a' }}>
-                        {formatQuantityWithUnit(item.quantityKg, item.unit)}
+              {/* Current Price Banner */}
+              <View style={styles.priceHighlightBox}>
+                <View>
+                  <Text style={styles.priceHighlightLabel}>Current Price</Text>
+                  <Text style={styles.priceHighlightValue}>
+                    {inspectProduct.defaultRatePerKg
+                      ? formatRateWithUnit(inspectProduct.defaultRatePerKg, inspectProduct.unit)
+                      : 'No price set'}
+                  </Text>
+                </View>
+                {inspectProduct.defaultRatePerKg &&
+                inspectProduct.previousRatePerKg !== undefined &&
+                inspectProduct.previousRatePerKg > 0 ? (
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.previousPriceLabel}>
+                      Prev: {formatRateWithUnit(inspectProduct.previousRatePerKg, inspectProduct.unit)}
+                    </Text>
+                    <PriceDiffBadge
+                      diffResult={calculatePriceDiff(
+                        inspectProduct.defaultRatePerKg,
+                        inspectProduct.previousRatePerKg,
+                        inspectProduct.previousPriceDate
+                      )}
+                      unit={inspectProduct.unit}
+                    />
+                  </View>
+                ) : null}
+              </View>
+
+              {/* Segmented Tab Switcher */}
+              <View style={styles.segmentedTabBar}>
+                <TouchableOpacity
+                  style={[
+                    styles.segmentedTab,
+                    inspectTab === 'prices' && styles.segmentedTabActive,
+                  ]}
+                  onPress={() => setInspectTab('prices')}
+                >
+                  <Ionicons
+                    name="trending-up"
+                    size={14}
+                    color={inspectTab === 'prices' ? '#0f172a' : '#64748b'}
+                  />
+                  <Text
+                    style={[
+                      styles.segmentedTabText,
+                      inspectTab === 'prices' && styles.segmentedTabTextActive,
+                    ]}
+                  >
+                    Price History ({inspectProduct.priceHistory ? inspectProduct.priceHistory.length : 0})
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.segmentedTab,
+                    inspectTab === 'orders' && styles.segmentedTabActive,
+                  ]}
+                  onPress={() => setInspectTab('orders')}
+                >
+                  <Ionicons
+                    name="cart-outline"
+                    size={14}
+                    color={inspectTab === 'orders' ? '#0f172a' : '#64748b'}
+                  />
+                  <Text
+                    style={[
+                      styles.segmentedTabText,
+                      inspectTab === 'orders' && styles.segmentedTabTextActive,
+                    ]}
+                  >
+                    Orders ({getProductOrderHistory(inspectProduct.id, inspectProduct.name).length})
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Tab 1: Price Change History */}
+              {inspectTab === 'prices' ? (
+                <FlatList
+                  data={inspectProduct.priceHistory || []}
+                  keyExtractor={(item) => item.id}
+                  contentContainerStyle={{ padding: 16 }}
+                  renderItem={({ item }) => {
+                    const diffResult =
+                      item.previousRate !== undefined && item.previousRate > 0
+                        ? calculatePriceDiff(item.rate, item.previousRate)
+                        : null;
+
+                    return (
+                      <View style={styles.priceHistoryRow}>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <View style={styles.priceHistoryDateRow}>
+                            <Text style={styles.trendDate}>{formatDate(item.date)}</Text>
+                            <View style={styles.priceHistorySourceBadge}>
+                              <Text style={styles.priceHistorySourceBadgeText}>
+                                {item.orderNumber ? `Order ${item.orderNumber}` : 'Manual Edit'}
+                              </Text>
+                            </View>
+                          </View>
+                          {item.shopName ? (
+                            <Text style={styles.priceHistoryShopText}>🏪 {item.shopName}</Text>
+                          ) : null}
+                          {item.quantity && item.totalAmount ? (
+                            <Text style={styles.priceHistoryCalcText}>
+                              Bought {formatQuantityWithUnit(item.quantity, item.unit)} for {formatINR(item.totalAmount)}
+                            </Text>
+                          ) : null}
+                        </View>
+
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text style={styles.trendRate}>
+                            {formatRateWithUnit(item.rate, item.unit || inspectProduct.unit)}
+                          </Text>
+                          {diffResult ? (
+                            <PriceDiffBadge
+                              diffResult={diffResult}
+                              unit={item.unit || inspectProduct.unit}
+                              compact
+                            />
+                          ) : item.previousRate ? (
+                            <Text style={styles.trendDiffPrev}>
+                              Prev: {formatINR(item.previousRate)}
+                            </Text>
+                          ) : (
+                            <Text style={styles.initialPriceTag}>Starting Rate</Text>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  }}
+                  ListEmptyComponent={
+                    <View style={styles.emptyTrendContainer}>
+                      <Ionicons name="pricetags-outline" size={40} color="#cbd5e1" />
+                      <Text style={styles.emptyTrendTitle}>No Price History Recorded</Text>
+                      <Text style={styles.emptyTrendSubtitle}>
+                        Record item amounts in Order History to automatically calculate and track rates over time.
                       </Text>
                     </View>
-                  </View>
-                )}
-                ListEmptyComponent={
-                  <View style={{ alignItems: 'center', paddingVertical: 24 }}>
-                    <Text style={{ color: '#64748b' }}>
-                      No saved purchase orders containing this product found yet.
-                    </Text>
-                  </View>
-                }
-              />
+                  }
+                />
+              ) : (
+                /* Tab 2: Orders History */
+                <FlatList
+                  data={getProductOrderHistory(inspectProduct.id, inspectProduct.name)}
+                  keyExtractor={(_, index) => index.toString()}
+                  contentContainerStyle={{ padding: 16 }}
+                  renderItem={({ item }) => (
+                    <View style={styles.trendRow}>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <Text style={styles.trendDate}>{formatDate(item.date)}</Text>
+                        <Text style={styles.trendBill}>Order {item.orderNumber}</Text>
+                        {item.shopName ? (
+                          <Text style={{ fontSize: 11, color: '#64748b', marginTop: 1 }}>
+                            🏪 {item.shopName}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f172a' }}>
+                          {formatQuantityWithUnit(item.quantityKg, item.unit)}
+                        </Text>
+                        {item.ratePerKg && item.ratePerKg > 0 ? (
+                          <Text style={{ fontSize: 11, color: '#0369a1', fontWeight: '600', marginTop: 1 }}>
+                            @ {formatRateWithUnit(item.ratePerKg, item.unit)}
+                          </Text>
+                        ) : null}
+                        {item.totalAmount && item.totalAmount > 0 ? (
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#16a34a', marginTop: 1 }}>
+                            = {formatINR(item.totalAmount)}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  )}
+                  ListEmptyComponent={
+                    <View style={styles.emptyTrendContainer}>
+                      <Ionicons name="cart-outline" size={40} color="#cbd5e1" />
+                      <Text style={styles.emptyTrendTitle}>No Orders Found</Text>
+                      <Text style={styles.emptyTrendSubtitle}>
+                        No saved purchase orders containing this product found yet.
+                      </Text>
+                    </View>
+                  }
+                />
+              )}
             </View>
           </View>
         </Modal>
@@ -630,6 +820,145 @@ const styles = StyleSheet.create({
   trendSubtitle: {
     fontSize: 12,
     color: '#64748b',
+  },
+  rateDiffGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 3,
+    flexWrap: 'wrap',
+  },
+  priceHighlightBox: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  priceHighlightLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  priceHighlightValue: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginTop: 2,
+  },
+  previousPriceLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  segmentedTabBar: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 8,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    padding: 3,
+    gap: 4,
+  },
+  segmentedTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 8,
+    gap: 6,
+  },
+  segmentedTabActive: {
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  segmentedTabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  segmentedTabTextActive: {
+    color: '#0f172a',
+    fontWeight: '700',
+  },
+  priceHistoryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  priceHistoryDateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  priceHistorySourceBadge: {
+    backgroundColor: '#e2e8f0',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  priceHistorySourceBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  priceHistoryShopText: {
+    fontSize: 11,
+    color: '#475569',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  priceHistoryCalcText: {
+    fontSize: 11,
+    color: '#0369a1',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  trendDiffPrev: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  initialPriceTag: {
+    fontSize: 11,
+    color: '#94a3b8',
+    fontStyle: 'italic',
+    marginTop: 2,
+  },
+  emptyTrendContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 36,
+    paddingHorizontal: 20,
+  },
+  emptyTrendTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#475569',
+    marginTop: 8,
+  },
+  emptyTrendSubtitle: {
+    fontSize: 12,
+    color: '#94a3b8',
+    textAlign: 'center',
+    marginTop: 4,
+    lineHeight: 16,
   },
   trendRow: {
     flexDirection: 'row',

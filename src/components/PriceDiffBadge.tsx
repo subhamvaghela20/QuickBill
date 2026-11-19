@@ -7,9 +7,14 @@ import { formatDate, formatINR } from '../utils/formatters';
 interface PriceDiffBadgeProps {
   diffResult: PriceDiffResult;
   compact?: boolean;
+  unit?: string;
 }
 
-export const PriceDiffBadge: React.FC<PriceDiffBadgeProps> = ({ diffResult, compact = false }) => {
+export const PriceDiffBadge: React.FC<PriceDiffBadgeProps> = ({
+  diffResult,
+  compact = false,
+  unit = 'kg',
+}) => {
   const { status, diff, percent, previousRate, previousDate } = diffResult;
 
   if (status === 'new') {
@@ -26,7 +31,7 @@ export const PriceDiffBadge: React.FC<PriceDiffBadgeProps> = ({ diffResult, comp
       <View style={[styles.badge, styles.badgeSame]}>
         <Ionicons name="remove-circle-outline" size={12} color="#6b7280" />
         <Text style={[styles.badgeText, styles.textSame]}>
-          {compact ? 'Same rate' : `Same (${formatINR(previousRate || 0)}/kg)`}
+          {compact ? 'Same rate' : `Same (${formatINR(previousRate || 0)}/${unit})`}
         </Text>
       </View>
     );
@@ -37,7 +42,7 @@ export const PriceDiffBadge: React.FC<PriceDiffBadgeProps> = ({ diffResult, comp
       <View style={[styles.badge, styles.badgeIncreased]}>
         <Ionicons name="arrow-up" size={12} color="#dc2626" />
         <Text style={[styles.badgeText, styles.textIncreased]}>
-          +{formatINR(diff)}/kg (+{percent}%)
+          +{formatINR(diff)}/{unit} (+{percent}%)
           {!compact && previousDate ? ` vs ${formatDate(previousDate)}` : ''}
         </Text>
       </View>
@@ -49,7 +54,7 @@ export const PriceDiffBadge: React.FC<PriceDiffBadgeProps> = ({ diffResult, comp
     <View style={[styles.badge, styles.badgeDecreased]}>
       <Ionicons name="arrow-down" size={12} color="#16a34a" />
       <Text style={[styles.badgeText, styles.textDecreased]}>
-        {formatINR(diff)}/kg ({percent}%)
+        {formatINR(diff)}/{unit} ({percent}%)
         {!compact && previousDate ? ` vs ${formatDate(previousDate)}` : ''}
       </Text>
     </View>
