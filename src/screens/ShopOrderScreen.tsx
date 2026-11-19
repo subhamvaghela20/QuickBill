@@ -46,14 +46,30 @@ export const ShopOrderScreen: React.FC = () => {
 
   const numQty = parseFloat(quantityInput) || 0;
 
+  // Check if currently selected product already exists in the order
+  const existingItemIndex = selectedProduct
+    ? orderItems.findIndex(
+        (it) =>
+          it.productId === selectedProduct.id ||
+          it.productName.toLowerCase() === selectedProduct.name.toLowerCase()
+      )
+    : -1;
+  const existingOrderItem = existingItemIndex >= 0 ? orderItems[existingItemIndex] : null;
+
   const handleSelectProduct = (prod: Product) => {
     setSelectedProduct(prod);
-    const unit = prod.unit || 'kg';
-    setActiveUnit(unit);
-    // Sensible default quantity based on unit
-    if (unit === 'Bag' || unit === 'Tin') {
-      setQuantityInput('1');
+    const existing = orderItems.find(
+      (it) =>
+        it.productId === prod.id ||
+        it.productName.toLowerCase() === prod.name.toLowerCase()
+    );
+    if (existing) {
+      // Pre-fill with existing quantity and unit so user can easily review or override
+      setActiveUnit((existing.unit as ProductUnit) || prod.unit || 'kg');
+      setQuantityInput(existing.quantityKg.toString());
     } else {
+      const unit = prod.unit || 'kg';
+      setActiveUnit(unit);
       setQuantityInput('1');
     }
   };
@@ -68,16 +84,14 @@ export const ShopOrderScreen: React.FC = () => {
       return;
     }
 
-    const existingIndex = orderItems.findIndex(
-      (it) =>
-        it.productId === selectedProduct.id ||
-        it.productName.toLowerCase() === selectedProduct.name.toLowerCase()
-    );
-
-    if (existingIndex >= 0) {
+    if (existingItemIndex >= 0) {
+      // OVERRIDE the existing item with the newly specified quantity and unit
       const updated = [...orderItems];
-      updated[existingIndex].quantityKg =
-        Math.round((updated[existingIndex].quantityKg + numQty) * 1000) / 1000;
+      updated[existingItemIndex] = {
+        ...updated[existingItemIndex],
+        quantityKg: numQty,
+        unit: activeUnit,
+      };
       setOrderItems(updated);
     } else {
       const newItem: PurchaseOrderItem = {
@@ -87,7 +101,8 @@ export const ShopOrderScreen: React.FC = () => {
         quantityKg: numQty,
         unit: activeUnit,
       };
-      setOrderItems((prev) => [...prev, newItem]);
+      // Prepend to top so the newly added item is immediately visible
+      setOrderItems((prev) => [newItem, ...prev]);
     }
 
     setSelectedProduct(null);
@@ -252,168 +267,170 @@ export const ShopOrderScreen: React.FC = () => {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Date Selector Banner */}
-        <View style={styles.dateBar}>
+        {/* Compact Top Bar: Date + Vendor Name + Quick History Icon */}
+        <View style={styles.compactTopBar}>
           <TouchableOpacity
-            style={styles.dateInfo}
+            style={styles.compactDateBtn}
             onPress={() => setDatePickerVisible(true)}
             activeOpacity={0.7}
           >
-            <Ionicons name="calendar" size={18} color="#0f172a" />
-            <Text style={styles.dateLabel}>Date:</Text>
-            <Text style={styles.dateValue}>{formatDate(orderDate)}</Text>
+            <Ionicons name="calendar-outline" size={13} color="#0f172a" />
+            <Text style={styles.compactDateText}>{formatDate(orderDate)}</Text>
           </TouchableOpacity>
 
-          <View style={styles.dateButtons}>
-            <TouchableOpacity
-              style={[
-                styles.dateChip,
-                orderDate === getTodayDateString() && styles.dateChipActive,
-              ]}
-              onPress={() => setOrderDate(getTodayDateString())}
-            >
-              <Text
-                style={[
-                  styles.dateChipText,
-                  orderDate === getTodayDateString() && styles.dateChipTextActive,
-                ]}
-              >
-                Today
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.customDateBtn}
-              onPress={() => setDatePickerVisible(true)}
-            >
-              <Ionicons name="calendar-outline" size={14} color="#0f172a" />
-              <Text style={styles.customDateText}>Pick Date</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Vendor / Supplier & Quick Template Row */}
-        <View style={styles.vendorCard}>
-          <View style={styles.vendorInputRow}>
-            <Ionicons name="storefront-outline" size={20} color="#64748b" />
+          <View style={styles.compactVendorInputBox}>
+            <Ionicons name="storefront-outline" size={14} color="#64748b" />
             <TextInput
-              style={styles.vendorTextInput}
-              placeholder="Shop / Wholesaler Name (Optional)..."
+              style={styles.compactVendorInput}
+              placeholder="Shop / Vendor Name (Optional)..."
               placeholderTextColor="#94a3b8"
               value={shopName}
               onChangeText={setShopName}
             />
             {shopName.length > 0 && (
               <TouchableOpacity onPress={() => setShopName('')}>
-                <Ionicons name="close-circle" size={18} color="#94a3b8" />
+                <Ionicons name="close-circle" size={15} color="#94a3b8" />
               </TouchableOpacity>
             )}
           </View>
 
-          {/* Quick Re-Order from Previous History Button */}
           {purchaseOrders.length > 0 && (
             <TouchableOpacity
-              style={styles.loadHistoryBtn}
+              style={styles.compactHistoryIconBtn}
               onPress={() => setHistoryPickerVisible(true)}
               activeOpacity={0.7}
             >
               <Ionicons name="time-outline" size={16} color="#0f172a" />
-              <Text style={styles.loadHistoryText}>
-                Autofill from Previous Order ({purchaseOrders.length} saved)
-              </Text>
-              <Ionicons name="chevron-forward" size={14} color="#0f172a" />
             </TouchableOpacity>
           )}
         </View>
 
-        {/* Add Item Entry Card */}
-        <View style={styles.entryCard}>
-          <Text style={styles.cardHeaderTitle}>Add Items to Order</Text>
-
-          {/* Product Picker Trigger */}
-          <TouchableOpacity
-            style={styles.productPickerButton}
-            onPress={() => setProductPickerVisible(true)}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="basket" size={20} color="#0f172a" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.pickerLabel}>Item Name</Text>
-              <Text style={styles.pickerValue}>
-                {selectedProduct ? selectedProduct.name : 'Tap to Select or Add Item...'}
-              </Text>
-            </View>
-            <Ionicons name="chevron-down" size={18} color="#94a3b8" />
-          </TouchableOpacity>
-
-          {/* Unit Selector Chips */}
-          <View style={styles.unitContainer}>
-            <Text style={styles.subFieldLabel}>Measurement Unit</Text>
-            <View style={styles.unitChipsRow}>
-              {(['kg', 'Bag', 'Tin'] as ProductUnit[]).map((unit) => (
-                <TouchableOpacity
-                  key={unit}
+        {/* Compact Add/Override Item Entry Card */}
+        <View style={styles.compactEntryCard}>
+          {/* Row 1: Product Picker + Unit Chips */}
+          <View style={styles.entryRow1}>
+            <TouchableOpacity
+              style={[
+                styles.compactProductPicker,
+                selectedProduct && styles.compactProductPickerSelected,
+                existingOrderItem && styles.compactProductPickerOverride,
+              ]}
+              onPress={() => setProductPickerVisible(true)}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="basket"
+                size={16}
+                color={existingOrderItem ? '#ea580c' : selectedProduct ? '#0f172a' : '#64748b'}
+              />
+              <View style={{ flex: 1, paddingRight: 4 }}>
+                <Text
                   style={[
-                    styles.unitChip,
-                    activeUnit === unit && styles.unitChipActive,
+                    styles.compactProductPickerText,
+                    selectedProduct && styles.compactProductPickerTextSelected,
                   ]}
-                  onPress={() => setActiveUnit(unit)}
+                  numberOfLines={1}
+                >
+                  {selectedProduct ? selectedProduct.name : 'Select / Add Item...'}
+                </Text>
+              </View>
+              {existingOrderItem ? (
+                <View style={styles.overrideBadge}>
+                  <Text style={styles.overrideBadgeText}>Override</Text>
+                </View>
+              ) : (
+                <Ionicons name="chevron-down" size={14} color="#94a3b8" />
+              )}
+            </TouchableOpacity>
+
+            {/* Measurement Unit Selector */}
+            <View style={styles.compactUnitGroup}>
+              {(['kg', 'Bag', 'Tin'] as ProductUnit[]).map((u) => (
+                <TouchableOpacity
+                  key={u}
+                  style={[
+                    styles.compactUnitChip,
+                    activeUnit === u && styles.compactUnitChipActive,
+                  ]}
+                  onPress={() => setActiveUnit(u)}
                 >
                   <Text
                     style={[
-                      styles.unitChipText,
-                      activeUnit === unit && styles.unitChipTextActive,
+                      styles.compactUnitChipText,
+                      activeUnit === u && styles.compactUnitChipTextActive,
                     ]}
                   >
-                    {unit === 'kg' ? '⚖️ kg' : unit === 'Bag' ? '🎒 Bag (Loth)' : '🛢️ Tin (Oil)'}
+                    {u}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
           </View>
 
-          {/* Quantity Input with Stepper */}
-          <View style={styles.qtyContainer}>
-            <Text style={styles.subFieldLabel}>Quantity ({activeUnit})</Text>
-            <View style={styles.qtyInputRow}>
+          {/* Row 2: Quantity Stepper + Add / Override Button */}
+          <View style={styles.entryRow2}>
+            {/* Stepper with Input */}
+            <View style={styles.compactQtyBox}>
               <TouchableOpacity
-                style={styles.qtyStepBtn}
+                style={styles.compactStepBtn}
                 onPress={() => {
                   const current = parseFloat(quantityInput) || 1;
                   const step = activeUnit === 'kg' && current <= 2 ? 0.5 : 1;
                   setQuantityInput(Math.max(1, current - step).toString());
                 }}
               >
-                <Ionicons name="remove" size={18} color="#0f172a" />
+                <Ionicons name="remove" size={15} color="#0f172a" />
               </TouchableOpacity>
 
-              <View style={styles.qtyInputBox}>
-                <TextInput
-                  style={styles.qtyInput}
-                  value={quantityInput}
-                  onChangeText={setQuantityInput}
-                  keyboardType="numeric"
-                  placeholder="0"
-                />
-                <Text style={styles.qtyUnitBadge}>{activeUnit}</Text>
-              </View>
+              <TextInput
+                style={styles.compactQtyInput}
+                value={quantityInput}
+                onChangeText={setQuantityInput}
+                keyboardType="numeric"
+                placeholder="0"
+                selectTextOnFocus
+              />
+              <Text style={styles.compactQtyUnitText}>{activeUnit}</Text>
 
               <TouchableOpacity
-                style={styles.qtyStepBtn}
+                style={styles.compactStepBtn}
                 onPress={() => {
                   const current = parseFloat(quantityInput) || 0;
                   const step = activeUnit === 'kg' && current < 2 ? 0.5 : 1;
                   setQuantityInput((current + step).toString());
                 }}
               >
-                <Ionicons name="add" size={18} color="#0f172a" />
+                <Ionicons name="add" size={15} color="#0f172a" />
               </TouchableOpacity>
             </View>
+
+            {/* Add or Override Action Button */}
+            <TouchableOpacity
+              style={[
+                styles.compactAddBtn,
+                existingOrderItem ? styles.compactOverrideBtn : null,
+              ]}
+              onPress={handleAddItem}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name={existingOrderItem ? 'refresh-circle' : 'add-circle'}
+                size={18}
+                color="#ffffff"
+              />
+              <Text style={styles.compactAddBtnText}>
+                {existingOrderItem ? 'Override Item' : 'Add to Order'}
+              </Text>
+            </TouchableOpacity>
           </View>
 
-          {/* Quick Preset Buttons */}
-          <Text style={styles.presetsLabel}>Quick Quantity:</Text>
-          <View style={styles.presetsRow}>
+          {/* Row 3: Horizontal Scrollable Quick Quantity Presets */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.presetsStrip}
+            style={styles.presetsScrollView}
+          >
             {(activeUnit === 'Bag'
               ? [
                   { label: '1 Bag', val: 1 },
@@ -468,32 +485,22 @@ export const ShopOrderScreen: React.FC = () => {
               <TouchableOpacity
                 key={preset.label}
                 style={[
-                  styles.presetChip,
-                  quantityInput === preset.val.toString() && styles.presetChipActive,
+                  styles.presetChipCompact,
+                  quantityInput === preset.val.toString() && styles.presetChipCompactActive,
                 ]}
                 onPress={() => setQuantityInput(preset.val.toString())}
               >
                 <Text
                   style={[
-                    styles.presetChipText,
-                    quantityInput === preset.val.toString() && styles.presetChipTextActive,
+                    styles.presetChipCompactText,
+                    quantityInput === preset.val.toString() && styles.presetChipCompactTextActive,
                   ]}
                 >
                   {preset.label}
                 </Text>
               </TouchableOpacity>
             ))}
-          </View>
-
-          {/* Add to Order Button */}
-          <TouchableOpacity
-            style={styles.addItemBtn}
-            onPress={handleAddItem}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="add-circle" size={20} color="#ffffff" />
-            <Text style={styles.addItemBtnText}>Add Item to Order</Text>
-          </TouchableOpacity>
+          </ScrollView>
         </View>
 
         {/* Current Order Items List */}
@@ -634,6 +641,7 @@ export const ShopOrderScreen: React.FC = () => {
         visible={productPickerVisible}
         onClose={() => setProductPickerVisible(false)}
         onSelectProduct={handleSelectProduct}
+        existingProductIds={orderItems.flatMap((it) => [it.productId, it.productName.toLowerCase()])}
       />
 
       {/* Date Picker Modal */}
@@ -717,276 +725,236 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 20,
   },
-  dateBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    marginBottom: 12,
-  },
-  dateInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dateLabel: {
-    fontSize: 13,
-    color: '#64748b',
-    fontWeight: '500',
-  },
-  dateValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-  dateButtons: {
+  compactTopBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginBottom: 8,
   },
-  dateChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
-    backgroundColor: '#f1f5f9',
-  },
-  dateChipActive: {
-    backgroundColor: '#0f172a',
-  },
-  dateChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  dateChipTextActive: {
-    color: '#ffffff',
-  },
-  customDateBtn: {
+  compactDateBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
+    backgroundColor: '#ffffff',
     paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-  },
-  customDateText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  vendorCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 12,
+    height: 34,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginBottom: 14,
-    gap: 10,
   },
-  vendorInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  vendorTextInput: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0f172a',
-  },
-  loadHistoryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    gap: 8,
-  },
-  loadHistoryText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-  entryCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 2,
-    marginBottom: 16,
-  },
-  cardHeaderTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#0f172a',
-    marginBottom: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  productPickerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 12,
-    padding: 12,
-    gap: 10,
-    marginBottom: 12,
-  },
-  pickerLabel: {
-    fontSize: 11,
-    color: '#64748b',
-    fontWeight: '500',
-  },
-  pickerValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0f172a',
-    marginTop: 2,
-  },
-  subFieldLabel: {
+  compactDateText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748b',
-    marginBottom: 6,
-    textTransform: 'uppercase',
+    color: '#0f172a',
   },
-  unitContainer: {
-    marginBottom: 12,
-  },
-  unitChipsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  unitChip: {
+  compactVendorInputBox: {
     flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: '#f8fafc',
-    borderWidth: 1.5,
-    borderColor: '#cbd5e1',
+    flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 8,
+    height: 34,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    gap: 6,
   },
-  unitChipActive: {
-    backgroundColor: '#0f172a',
-    borderColor: '#0f172a',
-  },
-  unitChipText: {
+  compactVendorInput: {
+    flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: '#475569',
+    color: '#0f172a',
+    padding: 0,
   },
-  unitChipTextActive: {
-    color: '#ffffff',
-    fontWeight: '700',
-  },
-  qtyContainer: {
-    marginBottom: 10,
-  },
-  qtyInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  qtyStepBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: '#f1f5f9',
+  compactHistoryIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: '#e2e8f0',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  qtyInputBox: {
+  compactEntryCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+    marginBottom: 10,
+    gap: 8,
+  },
+  entryRow1: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  compactProductPicker: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#f8fafc',
     borderWidth: 1,
     borderColor: '#cbd5e1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 44,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    height: 38,
+    gap: 6,
   },
-  qtyInput: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0f172a',
+  compactProductPickerSelected: {
+    borderColor: '#3b82f6',
+    backgroundColor: '#eff6ff',
   },
-  qtyUnitBadge: {
+  compactProductPickerOverride: {
+    borderColor: '#f59e0b',
+    backgroundColor: '#fffbeb',
+  },
+  compactProductPickerText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#64748b',
+  },
+  compactProductPickerTextSelected: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#64748b',
+    color: '#0f172a',
   },
-  presetsLabel: {
-    fontSize: 12,
+  overrideBadge: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#fde68a',
+  },
+  overrideBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#b45309',
+    textTransform: 'uppercase',
+  },
+  compactUnitGroup: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 8,
+    padding: 2,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    height: 38,
+    alignItems: 'center',
+  },
+  compactUnitChip: {
+    paddingHorizontal: 7,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  compactUnitChipActive: {
+    backgroundColor: '#0f172a',
+  },
+  compactUnitChipText: {
+    fontSize: 11,
     fontWeight: '600',
     color: '#64748b',
-    marginBottom: 6,
   },
-  presetsRow: {
+  compactUnitChipTextActive: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  entryRow2: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 14,
+    alignItems: 'center',
+    gap: 8,
   },
-  presetChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  compactQtyBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
     borderRadius: 8,
-    backgroundColor: '#f1f5f9',
+    height: 36,
+    paddingHorizontal: 3,
+    flex: 1,
+  },
+  compactStepBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 6,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
-  presetChipActive: {
-    backgroundColor: '#0f172a',
-    borderColor: '#0f172a',
+  compactQtyInput: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+    padding: 0,
   },
-  presetChipText: {
+  compactQtyUnitText: {
     fontSize: 11,
-    fontWeight: '600',
-    color: '#475569',
+    fontWeight: '700',
+    color: '#64748b',
+    marginRight: 4,
   },
-  presetChipTextActive: {
-    color: '#ffffff',
-  },
-  addItemBtn: {
+  compactAddBtn: {
     backgroundColor: '#0f172a',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    elevation: 2,
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: 8,
+    gap: 5,
   },
-  addItemBtnText: {
+  compactOverrideBtn: {
+    backgroundColor: '#d97706',
+  },
+  compactAddBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  presetsScrollView: {
+    maxHeight: 30,
+  },
+  presetsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  presetChipCompact: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  presetChipCompactActive: {
+    backgroundColor: '#0f172a',
+    borderColor: '#0f172a',
+  },
+  presetChipCompactText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  presetChipCompactTextActive: {
+    color: '#ffffff',
     fontWeight: '700',
   },
   orderListSection: {

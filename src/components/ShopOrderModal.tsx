@@ -69,6 +69,29 @@ export const ShopOrderModal: React.FC<ShopOrderModalProps> = ({
 
   const numQty = parseFloat(quantityInput) || 0;
 
+  const existingItemIndex = selectedProduct
+    ? orderItems.findIndex(
+        (it) =>
+          it.productId === selectedProduct.id ||
+          it.productName.toLowerCase() === selectedProduct.name.toLowerCase()
+      )
+    : -1;
+  const existingOrderItem = existingItemIndex >= 0 ? orderItems[existingItemIndex] : null;
+
+  const handleSelectProduct = (prod: Product) => {
+    setSelectedProduct(prod);
+    const existing = orderItems.find(
+      (it) =>
+        it.productId === prod.id ||
+        it.productName.toLowerCase() === prod.name.toLowerCase()
+    );
+    if (existing) {
+      setQuantityInput(existing.quantityKg.toString());
+    } else {
+      setQuantityInput('1');
+    }
+  };
+
   const handleAddItem = () => {
     if (!selectedProduct) {
       Alert.alert('Select Product', 'Please select a product to add to the order.');
@@ -79,14 +102,12 @@ export const ShopOrderModal: React.FC<ShopOrderModalProps> = ({
       return;
     }
 
-    // If product already in order, increase quantity instead of duplicate
-    const existingIndex = orderItems.findIndex(
-      (it) => it.productId === selectedProduct.id || it.productName.toLowerCase() === selectedProduct.name.toLowerCase()
-    );
-
-    if (existingIndex >= 0) {
+    if (existingItemIndex >= 0) {
       const updated = [...orderItems];
-      updated[existingIndex].quantityKg = Math.round((updated[existingIndex].quantityKg + numQty) * 1000) / 1000;
+      updated[existingItemIndex] = {
+        ...updated[existingItemIndex],
+        quantityKg: numQty,
+      };
       setOrderItems(updated);
     } else {
       const newItem: PurchaseOrderItem = {
@@ -96,7 +117,7 @@ export const ShopOrderModal: React.FC<ShopOrderModalProps> = ({
         quantityKg: numQty,
         unit: selectedProduct.unit || 'kg',
       };
-      setOrderItems((prev) => [...prev, newItem]);
+      setOrderItems((prev) => [newItem, ...prev]);
     }
 
     setSelectedProduct(null);
@@ -335,9 +356,18 @@ export const ShopOrderModal: React.FC<ShopOrderModalProps> = ({
                 </View>
               </View>
 
-              <TouchableOpacity style={styles.addBtn} onPress={handleAddItem}>
-                <Ionicons name="add" size={20} color="#ffffff" />
-                <Text style={styles.addBtnText}>Add Item</Text>
+              <TouchableOpacity
+                style={[styles.addBtn, existingOrderItem && styles.overrideBtn]}
+                onPress={handleAddItem}
+              >
+                <Ionicons
+                  name={existingOrderItem ? 'refresh' : 'add'}
+                  size={20}
+                  color="#ffffff"
+                />
+                <Text style={styles.addBtnText}>
+                  {existingOrderItem ? 'Override' : 'Add Item'}
+                </Text>
               </TouchableOpacity>
             </View>
 
@@ -512,7 +542,8 @@ export const ShopOrderModal: React.FC<ShopOrderModalProps> = ({
           <ProductSearchModal
             visible={productPickerVisible}
             onClose={() => setProductPickerVisible(false)}
-            onSelectProduct={(p) => setSelectedProduct(p)}
+            onSelectProduct={handleSelectProduct}
+            existingProductIds={orderItems.flatMap((it) => [it.productId, it.productName.toLowerCase()])}
           />
 
           {/* Date Picker Modal */}
@@ -753,6 +784,9 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 10,
     gap: 4,
+  },
+  overrideBtn: {
+    backgroundColor: '#d97706',
   },
   addBtnText: {
     color: '#ffffff',

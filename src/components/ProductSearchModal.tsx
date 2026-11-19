@@ -17,18 +17,28 @@ interface ProductSearchModalProps {
   visible: boolean;
   onClose: () => void;
   onSelectProduct: (product: Product) => void;
+  existingProductIds?: string[];
 }
 
 export const ProductSearchModal: React.FC<ProductSearchModalProps> = ({
   visible,
   onClose,
   onSelectProduct,
+  existingProductIds = [],
 }) => {
   const { products, addProduct } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [newProductName, setNewProductName] = useState('');
   const [newProductCategory, setNewProductCategory] = useState('Vegetables');
+
+  const isAlreadyInOrder = (item: Product) => {
+    if (!existingProductIds || existingProductIds.length === 0) return false;
+    return (
+      existingProductIds.includes(item.id) ||
+      existingProductIds.includes(item.name.toLowerCase())
+    );
+  };
 
   const filteredProducts = products.filter((p) =>
     p.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
@@ -113,33 +123,47 @@ export const ProductSearchModal: React.FC<ProductSearchModalProps> = ({
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled"
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                style={styles.productItem}
-                onPress={() => {
-                  onSelectProduct(item);
-                  setSearchQuery('');
-                  onClose();
-                }}
-              >
-                <View style={styles.productIconBg}>
-                  <Ionicons name="pricetag-outline" size={18} color="#0f172a" />
-                </View>
-                <View style={styles.productInfo}>
-                  <Text style={styles.productName}>{item.name}</Text>
-                  {item.category && (
-                    <Text style={styles.productCategory}>{item.category}</Text>
-                  )}
-                </View>
-                {item.defaultRatePerKg ? (
-                  <View style={styles.rateTag}>
-                    <Text style={styles.rateTagText}>
-                      {formatRateWithUnit(item.defaultRatePerKg, item.unit)}
-                    </Text>
+            renderItem={({ item }) => {
+              const inOrder = isAlreadyInOrder(item);
+              return (
+                <TouchableOpacity
+                  style={[styles.productItem, inOrder && styles.productItemInOrder]}
+                  onPress={() => {
+                    onSelectProduct(item);
+                    setSearchQuery('');
+                    onClose();
+                  }}
+                >
+                  <View style={[styles.productIconBg, inOrder && styles.productIconBgOverride]}>
+                    <Ionicons
+                      name={inOrder ? 'refresh-circle' : 'pricetag-outline'}
+                      size={18}
+                      color={inOrder ? '#b45309' : '#0f172a'}
+                    />
                   </View>
-                ) : null}
-              </TouchableOpacity>
-            )}
+                  <View style={styles.productInfo}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.productName}>{item.name}</Text>
+                      {inOrder && (
+                        <View style={styles.overrideBadgeSmall}>
+                          <Text style={styles.overrideBadgeSmallText}>Override</Text>
+                        </View>
+                      )}
+                    </View>
+                    {item.category && (
+                      <Text style={styles.productCategory}>{item.category}</Text>
+                    )}
+                  </View>
+                  {item.defaultRatePerKg ? (
+                    <View style={styles.rateTag}>
+                      <Text style={styles.rateTagText}>
+                        {formatRateWithUnit(item.defaultRatePerKg, item.unit)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            }}
             ListEmptyComponent={
               !exactMatch && searchQuery.trim().length > 0 ? null : (
                 <View style={styles.emptyContainer}>
@@ -243,6 +267,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#f3f4f6',
   },
+  productItemInOrder: {
+    backgroundColor: '#fffbeb',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+  },
   productIconBg: {
     width: 36,
     height: 36,
@@ -251,6 +280,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
+  },
+  productIconBgOverride: {
+    backgroundColor: '#fef3c7',
+  },
+  overrideBadgeSmall: {
+    backgroundColor: '#fef3c7',
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  overrideBadgeSmallText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#b45309',
+    textTransform: 'uppercase',
   },
   productInfo: {
     flex: 1,
