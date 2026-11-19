@@ -134,13 +134,6 @@ export const ProductSearchModal: React.FC<ProductSearchModalProps> = ({
                     onClose();
                   }}
                 >
-                  <View style={[styles.productIconBg, inOrder && styles.productIconBgOverride]}>
-                    <Ionicons
-                      name={inOrder ? 'refresh-circle' : 'pricetag-outline'}
-                      size={18}
-                      color={inOrder ? '#b45309' : '#0f172a'}
-                    />
-                  </View>
                   <View style={styles.productInfo}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <Text style={styles.productName}>{item.name}</Text>
@@ -263,26 +256,14 @@ const styles = StyleSheet.create({
   productItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6',
+    borderBottomColor: '#f1f5f9',
   },
   productItemInOrder: {
     backgroundColor: '#fffbeb',
     borderRadius: 8,
     paddingHorizontal: 8,
-  },
-  productIconBg: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#f1f5f9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  productIconBgOverride: {
-    backgroundColor: '#fef3c7',
   },
   overrideBadgeSmall: {
     backgroundColor: '#fef3c7',
@@ -302,25 +283,27 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   productName: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
     color: '#1f2937',
   },
   productCategory: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#6b7280',
-    marginTop: 2,
+    marginTop: 1,
   },
   rateTag: {
-    backgroundColor: '#f3f4f6',
+    backgroundColor: '#ecfdf5',
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 6,
   },
   rateTagText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#374151',
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#047857',
   },
   emptyContainer: {
     alignItems: 'center',

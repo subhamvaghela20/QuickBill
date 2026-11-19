@@ -184,10 +184,7 @@ export const ProductsScreen: React.FC = () => {
               }}
               activeOpacity={0.7}
             >
-              <View style={styles.productIcon}>
-                <Ionicons name="basket-outline" size={20} color="#0f172a" />
-              </View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, paddingRight: 6 }}>
                 <Text style={styles.productName}>{item.name}</Text>
                 <Text style={styles.categoryText}>
                   {item.category || 'General'} • Unit:{' '}
@@ -195,9 +192,11 @@ export const ProductsScreen: React.FC = () => {
                 </Text>
                 {item.defaultRatePerKg ? (
                   <View style={styles.rateDiffGroup}>
-                    <Text style={styles.rateText}>
-                      {formatRateWithUnit(item.defaultRatePerKg, item.unit)}
-                    </Text>
+                    <View style={styles.priceHighlightBadge}>
+                      <Text style={styles.priceHighlightText}>
+                        {formatRateWithUnit(item.defaultRatePerKg, item.unit)}
+                      </Text>
+                    </View>
                     {item.previousRatePerKg !== undefined && item.previousRatePerKg > 0 ? (
                       <PriceDiffBadge
                         diffResult={calculatePriceDiff(
@@ -225,21 +224,21 @@ export const ProductsScreen: React.FC = () => {
                   setInspectTab('prices');
                 }}
               >
-                <Ionicons name="trending-up" size={17} color="#0f172a" />
+                <Ionicons name="trending-up" size={15} color="#0f172a" />
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.actionBtn}
                 onPress={() => handleOpenEdit(item)}
               >
-                <Ionicons name="pencil-outline" size={17} color="#475569" />
+                <Ionicons name="pencil-outline" size={15} color="#475569" />
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[styles.actionBtn, styles.deleteBtn]}
                 onPress={() => handleDeleteProduct(item)}
               >
-                <Ionicons name="trash-outline" size={17} color="#ef4444" />
+                <Ionicons name="trash-outline" size={15} color="#ef4444" />
               </TouchableOpacity>
             </View>
           </View>
@@ -669,8 +668,9 @@ const styles = StyleSheet.create({
   },
   headerBar: {
     flexDirection: 'row',
-    padding: 16,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 8,
     alignItems: 'center',
   },
   searchContainer: {
@@ -678,22 +678,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    height: 44,
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    height: 38,
+    borderRadius: 10,
+    paddingHorizontal: 10,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    gap: 8,
+    gap: 6,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 13,
     color: '#0f172a',
+    padding: 0,
   },
   clearHeaderBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     backgroundColor: '#fef2f2',
     alignItems: 'center',
     justifyContent: 'center',
@@ -704,27 +705,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#0f172a',
-    height: 44,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 10,
     gap: 4,
   },
   addBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 120,
+    paddingHorizontal: 12,
+    paddingTop: 4,
+    paddingBottom: 100,
   },
   productCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    marginBottom: 6,
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
@@ -736,13 +739,13 @@ const styles = StyleSheet.create({
   productActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginLeft: 8,
+    gap: 4,
+    marginLeft: 4,
   },
   actionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 6,
     backgroundColor: '#f1f5f9',
     alignItems: 'center',
     justifyContent: 'center',
@@ -756,38 +759,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  productIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#f1f5f9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
   productName: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#0f172a',
   },
   categoryText: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#64748b',
-    marginTop: 2,
+    marginTop: 1,
   },
   rateContainer: {
     alignItems: 'flex-end',
   },
+  priceHighlightBadge: {
+    backgroundColor: '#ecfdf5',
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+  },
+  priceHighlightText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#047857',
+  },
   rateText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0f172a',
-    marginTop: 3,
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#047857',
   },
   noRateText: {
     fontSize: 11,
     color: '#94a3b8',
-    marginTop: 3,
+    marginTop: 2,
   },
   modalOverlay: {
     flex: 1,
