@@ -1,3 +1,4 @@
+import { isMix, mixName } from '../utils/masalo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Bill, Product, PurchaseOrder } from '../types';
 import { toSortableDate } from '../utils/formatters';
@@ -6,26 +7,32 @@ const PRODUCTS_KEY = '@quickbill_products';
 const BILLS_KEY = '@quickbill_bills';
 const PURCHASE_ORDERS_KEY = '@quickbill_purchase_orders';
 
-/**
- * Load products from local storage (starts empty)
- */
+const MIX_KEY = '@quickbill_masalo_v1';
+
 export async function loadProducts(): Promise<Product[]> {
   try {
     const json = await AsyncStorage.getItem(PRODUCTS_KEY);
-    if (json) {
-      const parsed = JSON.parse(json);
-      if (Array.isArray(parsed)) {
-        // Filter out old sample products if any exist from initial seed
-        const cleaned = parsed.filter(
-          (p) => !p.id.startsWith('p_') || !['Tomato (टमाटर)', 'Potato (आलू)', 'Onion (प्याज)'].includes(p.name)
-        );
-        if (cleaned.length !== parsed.length) {
-          await AsyncStorage.setItem(PRODUCTS_KEY, JSON.stringify(cleaned));
-        }
-        return cleaned;
+    const parsed = json ? JSON.parse(json) : [];
+    if (!Array.isArray(parsed)) return [];
+    const products: Product[] = parsed.filter(
+      (p) => !p.id.startsWith('p_') || !['Tomato (टमाटर)', 'Potato (आलू)', 'Onion (प्याज)'].includes(p.name)
+    );
+    try {
+      const firstLoad = !(await AsyncStorage.getItem(MIX_KEY));
+      if (firstLoad && !products.some(p => isMix(p.name))) {
+        products.unshift({
+          id: 'prod_aakho_garam_masalo', name: mixName, category: 'Spices',
+          unit: 'kg', lastUpdated: new Date().toISOString().split('T')[0], priceHistory: [],
+        });
       }
+      if (firstLoad || products.length !== parsed.length) {
+        await AsyncStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+      }
+      if (firstLoad) await AsyncStorage.setItem(MIX_KEY, '1');
+    } catch (err) {
+      console.error('Could not persist product migration', err);
     }
-    return [];
+    return products;
   } catch (err) {
     console.error('Error loading products from storage:', err);
     return [];

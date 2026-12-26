@@ -1,3 +1,5 @@
+import { orderName, displayName } from '../utils/gujarati';
+import { isMix, mixDetails, mixKg } from '../utils/masalo';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -29,7 +31,7 @@ import { DatePickerModal } from '../components/DatePickerModal';
 
 export const ShopOrderScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { purchaseOrders, savePurchaseOrder } = useApp();
+  const { products, purchaseOrders, savePurchaseOrder } = useApp();
 
   const [orderItems, setOrderItems] = useState<PurchaseOrderItem[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -44,6 +46,7 @@ export const ShopOrderScreen: React.FC = () => {
   const [historyPickerVisible, setHistoryPickerVisible] = useState(false);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
 
+  const mixing = isMix(selectedProduct?.name) && activeUnit === 'kg';
   const numQty = parseFloat(quantityInput) || 0;
 
   // Check if currently selected product already exists in the order
@@ -70,13 +73,17 @@ export const ShopOrderScreen: React.FC = () => {
     } else {
       const unit = prod.unit || 'kg';
       setActiveUnit(unit);
-      setQuantityInput('1');
+      setQuantityInput(isMix(prod.name) && unit === 'kg' ? String(mixKg) : '1');
     }
   };
 
   const handleAddItem = () => {
     if (!selectedProduct) {
       Alert.alert('Select Item', 'Please select a product to add to your order.');
+      return;
+    }
+    if (mixing && (!Number.isFinite(numQty) || Math.abs(numQty / mixKg - Math.round(numQty / mixKg)) > 1e-8)) {
+      Alert.alert('Aakho garam masalo', 'Use multiples of 350 g (0.35 kg).');
       return;
     }
     if (numQty <= 0) {
@@ -121,11 +128,12 @@ export const ShopOrderScreen: React.FC = () => {
   const handleUpdateItemQty = (index: number, delta: number) => {
     setOrderItems((prev) => {
       const updated = [...prev];
-      const newQty = Math.round((updated[index].quantityKg + delta) * 1000) / 1000;
+      const change = isMix(updated[index].productName) && updated[index].unit === 'kg' ? Math.sign(delta) * mixKg : delta;
+      const newQty = Math.round((updated[index].quantityKg + change) * 1000) / 1000;
       if (newQty <= 0) {
         updated.splice(index, 1);
       } else {
-        updated[index].quantityKg = newQty;
+        updated[index] = { ...updated[index], quantityKg: newQty };
       }
       return updated;
     });
@@ -172,7 +180,8 @@ export const ShopOrderScreen: React.FC = () => {
     let msg = `${headerTitle}\n\n`;
 
     orderItems.forEach((item) => {
-      msg += `• ${item.productName} : ${formatQuantityWithUnit(item.quantityKg, item.unit)}\n`;
+      msg += `• ${orderName(item, products)} : ${formatQuantityWithUnit(item.quantityKg, item.unit)}\n`;
+      if (isMix(item.productName) && item.unit === 'kg') msg += `  ${mixDetails(item.quantityKg)}\n`;
     });
 
     const totalWeight = orderItems.reduce((acc, item) => acc + item.quantityKg, 0);
@@ -261,10 +270,7 @@ export const ShopOrderScreen: React.FC = () => {
     <View style={styles.container}>
       <ScrollView
         style={styles.scrollArea}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 16) + 120 },
-        ]}
+        contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
         {/* Compact Top Bar: Date + Vendor Name + Quick History Icon */}
@@ -331,7 +337,7 @@ export const ShopOrderScreen: React.FC = () => {
                   ]}
                   numberOfLines={1}
                 >
-                  {selectedProduct ? selectedProduct.name : 'Select / Add Item...'}
+                  {selectedProduct ? displayName(selectedProduct) : 'Select / Add Item...'}
                 </Text>
               </View>
               {existingOrderItem ? (
@@ -345,7 +351,7 @@ export const ShopOrderScreen: React.FC = () => {
 
             {/* Measurement Unit Selector */}
             <View style={styles.compactUnitGroup}>
-              {(['kg', 'Bag', 'Tin'] as ProductUnit[]).map((u) => (
+              {((mixing ? ['kg'] : ['kg', 'Bag', 'Tin']) as ProductUnit[]).map((u) => (
                 <TouchableOpacity
                   key={u}
                   style={[
@@ -375,8 +381,8 @@ export const ShopOrderScreen: React.FC = () => {
                 style={styles.compactStepBtn}
                 onPress={() => {
                   const current = parseFloat(quantityInput) || 1;
-                  const step = activeUnit === 'kg' && current <= 2 ? 0.5 : 1;
-                  setQuantityInput(Math.max(1, current - step).toString());
+                  const step = mixing ? mixKg : activeUnit === 'kg' && current <= 2 ? 0.5 : 1;
+                  setQuantityInput(Math.max(mixing ? mixKg : 1, Math.round((current - step) * 1000) / 1000).toString());
                 }}
               >
                 <Ionicons name="remove" size={15} color="#0f172a" />
@@ -396,8 +402,8 @@ export const ShopOrderScreen: React.FC = () => {
                 style={styles.compactStepBtn}
                 onPress={() => {
                   const current = parseFloat(quantityInput) || 0;
-                  const step = activeUnit === 'kg' && current < 2 ? 0.5 : 1;
-                  setQuantityInput((current + step).toString());
+                  const step = mixing ? mixKg : activeUnit === 'kg' && current < 2 ? 0.5 : 1;
+                  setQuantityInput((Math.round((current + step) * 1000) / 1000).toString());
                 }}
               >
                 <Ionicons name="add" size={15} color="#0f172a" />
@@ -431,7 +437,7 @@ export const ShopOrderScreen: React.FC = () => {
             contentContainerStyle={styles.presetsStrip}
             style={styles.presetsScrollView}
           >
-            {(activeUnit === 'Bag'
+            {(mixing ? [1, 2, 3, 4].map(n => ({ label: n * 350 + ' g', val: n * 350 / 1000 })) : activeUnit === 'Bag'
               ? [
                   { label: '1 Bag', val: 1 },
                   { label: '2 Bags', val: 2 },
@@ -536,7 +542,10 @@ export const ShopOrderScreen: React.FC = () => {
                   </View>
 
                   <View style={{ flex: 1, paddingHorizontal: 8 }}>
-                    <Text style={styles.itemProductName}>{item.productName}</Text>
+                    <Text style={styles.itemProductName}>{orderName(item, products)}</Text>
+                    {isMix(item.productName) && item.unit === 'kg' && (
+                      <Text style={{ fontSize: 13 }}>{mixDetails(item.quantityKg)}</Text>
+                    )}
                     <Text style={styles.itemQuantityText}>
                       {formatQuantityWithUnit(item.quantityKg, item.unit)}
                     </Text>
@@ -590,12 +599,8 @@ export const ShopOrderScreen: React.FC = () => {
       </ScrollView>
 
       {/* Fixed Bottom Action Bar */}
-      <View
-        style={[
-          styles.bottomActionBar,
-          { paddingBottom: Math.max(insets.bottom, 12) + 6 },
-        ]}
-      >
+      {/* App's SafeAreaView already reserves the system navigation area. */}
+      <View style={styles.bottomActionBar}>
         <View style={styles.bottomSummary}>
           <Text style={styles.bottomCountText}>
             {orderItems.length} {orderItems.length === 1 ? 'item' : 'items'}
@@ -660,7 +665,7 @@ export const ShopOrderScreen: React.FC = () => {
         onRequestClose={() => setHistoryPickerVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.historyPickerCard}>
+          <View style={[styles.historyPickerCard, { paddingBottom: insets.bottom + 16 }]}>
             <View style={styles.historyPickerHeader}>
               <View>
                 <Text style={styles.historyPickerTitle}>Past Purchase Orders</Text>
@@ -697,7 +702,7 @@ export const ShopOrderScreen: React.FC = () => {
                     <Text style={styles.historyRowSnippet} numberOfLines={1}>
                       {item.items
                         .map(
-                          (it) => `${it.productName} (${formatQuantityWithUnit(it.quantityKg, it.unit)})`
+                          (it) => `${orderName(it, products)} (${formatQuantityWithUnit(it.quantityKg, it.unit)})`
                         )
                         .join(', ')}
                     </Text>
@@ -1084,10 +1089,8 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   bottomActionBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+    flexShrink: 0,
+    paddingBottom: 12,
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#e2e8f0',
@@ -1168,7 +1171,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '80%',
-    paddingBottom: 24,
   },
   historyPickerHeader: {
     flexDirection: 'row',

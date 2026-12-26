@@ -18,6 +18,7 @@ export interface PriceHistoryEntry {
 }
 
 export interface Product {
+  gujaratiName?: string;
   id: string;
   name: string;
   category?: string;

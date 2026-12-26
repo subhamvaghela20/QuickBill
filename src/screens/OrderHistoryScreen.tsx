@@ -1,3 +1,5 @@
+import { orderName } from '../utils/gujarati';
+import { isMix, mixDetails } from '../utils/masalo';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -11,7 +13,6 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { PurchaseOrder } from '../types';
 import {
@@ -25,8 +26,7 @@ import { ShopOrderModal } from '../components/ShopOrderModal';
 import { OrderValueModal } from '../components/OrderValueModal';
 
 export const OrderHistoryScreen: React.FC = () => {
-  const insets = useSafeAreaInsets();
-  const { purchaseOrders, deletePurchaseOrder } = useApp();
+  const { products, purchaseOrders, deletePurchaseOrder } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -46,7 +46,7 @@ export const OrderHistoryScreen: React.FC = () => {
     const matchNumber = po.orderNumber.toLowerCase().includes(query);
     const matchShop = po.shopName ? po.shopName.toLowerCase().includes(query) : false;
     const matchProduct = po.items.some((it) =>
-      it.productName.toLowerCase().includes(query)
+      it.productName.toLowerCase().includes(query) || orderName(it, products).toLowerCase().includes(query)
     );
     return matchDate || matchNumber || matchShop || matchProduct;
   });
@@ -80,7 +80,8 @@ export const OrderHistoryScreen: React.FC = () => {
     let msg = `${headerTitle}\n\n`;
 
     po.items.forEach((item) => {
-      msg += `• ${item.productName} : ${formatQuantityWithUnit(item.quantityKg, item.unit)}\n`;
+      msg += `• ${orderName(item, products)} : ${formatQuantityWithUnit(item.quantityKg, item.unit)}\n`;
+      if (isMix(item.productName) && item.unit === 'kg') msg += `  ${mixDetails(item.quantityKg)}\n`;
     });
 
     msg += `\nTotal: ${po.items.length} items (${formatWeight(po.totalWeightKg)})`;
@@ -128,10 +129,7 @@ export const OrderHistoryScreen: React.FC = () => {
       <FlatList
         data={filteredPurchases}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={[
-          styles.listContent,
-          { paddingBottom: Math.max(insets.bottom, 16) + 40 },
-        ]}
+        contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
           <View style={styles.purchaseCard}>
             <View style={styles.cardHeader}>
@@ -165,7 +163,7 @@ export const OrderHistoryScreen: React.FC = () => {
               {item.items.map((it, idx) => (
                 <View key={idx} style={styles.purchaseItemLine}>
                   <View style={{ flex: 1, paddingRight: 6 }}>
-                    <Text style={styles.purchaseItemName}>• {it.productName}</Text>
+                    <Text style={styles.purchaseItemName}>• {orderName(it, products)}</Text>
                     {it.ratePerKg && it.ratePerKg > 0 ? (
                       <Text style={styles.purchaseItemRateTag}>
                         @ {formatRateWithUnit(it.ratePerKg, it.unit || 'kg')}
@@ -327,6 +325,7 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   listContent: {
+    paddingBottom: 20,
     paddingHorizontal: 16,
     paddingTop: 4,
   },
@@ -550,4 +549,3 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 });
-

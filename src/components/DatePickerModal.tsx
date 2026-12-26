@@ -1,6 +1,8 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
 import {
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -141,8 +143,11 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.calendarCard}>
+      <SafeAreaView style={styles.overlay}>
+        <ScrollView
+          style={{ width: '100%', maxWidth: 360, flexGrow: 0 }}
+          contentContainerStyle={styles.calendarCard}
+        >
           {/* Header with Selected Date Banner */}
           <View style={styles.header}>
             <View>
@@ -219,8 +224,8 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
               <Text style={styles.confirmText}>Confirm Date</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      </View>
+        </ScrollView>
+      </SafeAreaView>
     </Modal>
   );
 };

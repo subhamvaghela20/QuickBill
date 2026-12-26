@@ -1,3 +1,5 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { orderName } from '../utils/gujarati';
 import React, { useState, useEffect } from 'react';
 import {
   Alert,
@@ -75,7 +77,7 @@ export const OrderValueModal: React.FC<OrderValueModalProps> = ({
         return {
           itemId: item.id,
           productId: item.productId,
-          productName: item.productName,
+          productName: orderName(item, products),
           quantityKg: item.quantityKg,
           unit: item.unit || prod?.unit || 'kg',
           amountStr: currentAmt,
@@ -178,7 +180,7 @@ export const OrderValueModal: React.FC<OrderValueModalProps> = ({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.keyboardContainer}
         >
-          <View style={styles.cardContainer}>
+          <SafeAreaView edges={['bottom']} style={styles.cardContainer}>
             {/* Header */}
             <View style={styles.headerRow}>
               <View>
@@ -195,160 +197,157 @@ export const OrderValueModal: React.FC<OrderValueModalProps> = ({
               </TouchableOpacity>
             </View>
 
-            {/* Instruction Banner */}
-            <View style={styles.infoBanner}>
-              <Ionicons name="calculator-outline" size={20} color="#0284c7" />
-              <Text style={styles.infoBannerText}>
-                Enter the bill amount for each item. The rate per{' '}
-                <Text style={{ fontWeight: '700' }}>kg / Bag / Tin</Text> will be
-                automatically calculated and updated in your product catalog.
-              </Text>
-            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+              {/* Instruction Banner */}
+              <View style={styles.infoBanner}>
+                <Ionicons name="calculator-outline" size={20} color="#0284c7" />
+                <Text style={styles.infoBannerText}>
+                  Enter the bill amount for each item. The rate per{' '}
+                  <Text style={{ fontWeight: '700' }}>kg / Bag / Tin</Text> will be
+                  automatically calculated and updated in your product catalog.
+                </Text>
+              </View>
 
-            {/* Items List */}
-            <ScrollView
-              style={styles.itemsScrollView}
-              contentContainerStyle={styles.itemsContent}
-              keyboardShouldPersistTaps="handled"
-            >
-              {itemsState.map((row, index) => {
-                const parsedRate = parseFloat(row.rateStr) || 0;
-                const parsedAmt = parseFloat(row.amountStr) || 0;
-                const hasCalculatedRate = parsedRate > 0;
-                const diffResult =
-                  hasCalculatedRate && row.previousRate !== undefined
-                    ? calculatePriceDiff(parsedRate, row.previousRate)
-                    : null;
+              <View style={styles.itemsContent}>
+                {itemsState.map((row, index) => {
+                  const parsedRate = parseFloat(row.rateStr) || 0;
+                  const parsedAmt = parseFloat(row.amountStr) || 0;
+                  const hasCalculatedRate = parsedRate > 0;
+                  const diffResult =
+                    hasCalculatedRate && row.previousRate !== undefined
+                      ? calculatePriceDiff(parsedRate, row.previousRate)
+                      : null;
 
-                return (
-                  <View key={row.itemId} style={styles.itemCard}>
-                    {/* Item Top Info */}
-                    <View style={styles.itemTitleRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.itemNameText}>{row.productName}</Text>
-                        <Text style={styles.itemQtySubtitle}>
-                          Quantity: {formatQuantityWithUnit(row.quantityKg, row.unit)}
-                          {row.previousRate ? (
-                            <Text style={styles.prevRateText}>
-                              {' '}
-                              • Prev: {formatRateWithUnit(row.previousRate, row.unit)}
-                            </Text>
-                          ) : null}
-                        </Text>
-                      </View>
-                      <View style={styles.unitBadge}>
-                        <Text style={styles.unitBadgeText}>{row.unit}</Text>
-                      </View>
-                    </View>
-
-                    {/* Inputs Row: Total Value & Rate */}
-                    <View style={styles.inputsRow}>
-                      {/* Total Value Input */}
-                      <View style={styles.inputWrapper}>
-                        <Text style={styles.fieldLabel}>Total Amount (₹)</Text>
-                        <View style={styles.textInputBox}>
-                          <Text style={styles.currencyPrefix}>₹</Text>
-                          <TextInput
-                            style={styles.fieldInput}
-                            placeholder="e.g. 180"
-                            placeholderTextColor="#94a3b8"
-                            keyboardType="numeric"
-                            value={row.amountStr}
-                            onChangeText={(val) => handleAmountChange(index, val)}
-                          />
-                        </View>
-                      </View>
-
-                      {/* Direction Icon */}
-                      <View style={styles.syncIconContainer}>
-                        <Ionicons name="swap-horizontal" size={18} color="#94a3b8" />
-                      </View>
-
-                      {/* Rate Input */}
-                      <View style={styles.inputWrapper}>
-                        <Text style={styles.fieldLabel}>Rate / {row.unit} (₹)</Text>
-                        <View style={styles.textInputBox}>
-                          <Text style={styles.currencyPrefix}>₹</Text>
-                          <TextInput
-                            style={styles.fieldInput}
-                            placeholder="e.g. 60"
-                            placeholderTextColor="#94a3b8"
-                            keyboardType="numeric"
-                            value={row.rateStr}
-                            onChangeText={(val) => handleRateChange(index, val)}
-                          />
-                        </View>
-                      </View>
-                    </View>
-
-                    {/* Calculation & Price Diff Feedback */}
-                    {hasCalculatedRate && (
-                      <View style={styles.calcFeedbackRow}>
-                        <View style={styles.calcFormulaBadge}>
-                          <Ionicons name="sparkles" size={13} color="#0284c7" />
-                          <Text style={styles.calcFormulaText}>
-                            ₹{parsedAmt} ÷ {row.quantityKg} {row.unit} ={' '}
-                            <Text style={{ fontWeight: '700', color: '#0f172a' }}>
-                              ₹{parsedRate.toFixed(2)}/{row.unit}
-                            </Text>
+                  return (
+                    <View key={row.itemId} style={styles.itemCard}>
+                      {/* Item Top Info */}
+                      <View style={styles.itemTitleRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemNameText}>{row.productName}</Text>
+                          <Text style={styles.itemQtySubtitle}>
+                            Quantity: {formatQuantityWithUnit(row.quantityKg, row.unit)}
+                            {row.previousRate ? (
+                              <Text style={styles.prevRateText}>
+                                {' '}
+                                • Prev: {formatRateWithUnit(row.previousRate, row.unit)}
+                              </Text>
+                            ) : null}
                           </Text>
                         </View>
-
-                        {diffResult && (
-                          <PriceDiffBadge diffResult={diffResult} unit={row.unit} compact />
-                        )}
+                        <View style={styles.unitBadge}>
+                          <Text style={styles.unitBadgeText}>{row.unit}</Text>
+                        </View>
                       </View>
-                    )}
+
+                      {/* Inputs Row: Total Value & Rate */}
+                      <View style={styles.inputsRow}>
+                        {/* Total Value Input */}
+                        <View style={styles.inputWrapper}>
+                          <Text style={styles.fieldLabel}>Total Amount (₹)</Text>
+                          <View style={styles.textInputBox}>
+                            <Text style={styles.currencyPrefix}>₹</Text>
+                            <TextInput
+                              style={styles.fieldInput}
+                              placeholder="e.g. 180"
+                              placeholderTextColor="#94a3b8"
+                              keyboardType="numeric"
+                              value={row.amountStr}
+                              onChangeText={(val) => handleAmountChange(index, val)}
+                            />
+                          </View>
+                        </View>
+
+                        {/* Direction Icon */}
+                        <View style={styles.syncIconContainer}>
+                          <Ionicons name="swap-horizontal" size={18} color="#94a3b8" />
+                        </View>
+
+                        {/* Rate Input */}
+                        <View style={styles.inputWrapper}>
+                          <Text style={styles.fieldLabel}>Rate / {row.unit} (₹)</Text>
+                          <View style={styles.textInputBox}>
+                            <Text style={styles.currencyPrefix}>₹</Text>
+                            <TextInput
+                              style={styles.fieldInput}
+                              placeholder="e.g. 60"
+                              placeholderTextColor="#94a3b8"
+                              keyboardType="numeric"
+                              value={row.rateStr}
+                              onChangeText={(val) => handleRateChange(index, val)}
+                            />
+                          </View>
+                        </View>
+                      </View>
+
+                      {/* Calculation & Price Diff Feedback */}
+                      {hasCalculatedRate && (
+                        <View style={styles.calcFeedbackRow}>
+                          <View style={styles.calcFormulaBadge}>
+                            <Ionicons name="sparkles" size={13} color="#0284c7" />
+                            <Text style={styles.calcFormulaText}>
+                              ₹{parsedAmt} ÷ {row.quantityKg} {row.unit} ={' '}
+                              <Text style={{ fontWeight: '700', color: '#0f172a' }}>
+                                ₹{parsedRate.toFixed(2)}/{row.unit}
+                              </Text>
+                            </Text>
+                          </View>
+
+                          {diffResult && (
+                            <PriceDiffBadge diffResult={diffResult} unit={row.unit} compact />
+                          )}
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+
+              {/* Footer Summary & Auto-Update Switch */}
+              <View style={styles.footerContainer}>
+                <View style={styles.switchRow}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.switchTitle}>Update Product Prices</Text>
+                    <Text style={styles.switchSubtitle}>
+                      Save latest rates & track price change history in catalog
+                    </Text>
                   </View>
-                );
-              })}
-            </ScrollView>
-
-            {/* Footer Summary & Auto-Update Switch */}
-            <View style={styles.footerContainer}>
-              <View style={styles.switchRow}>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.switchTitle}>Update Product Prices</Text>
-                  <Text style={styles.switchSubtitle}>
-                    Save latest rates & track price change history in catalog
-                  </Text>
+                  <Switch
+                    value={autoUpdateProducts}
+                    onValueChange={setAutoUpdateProducts}
+                    trackColor={{ false: '#cbd5e1', true: '#0f172a' }}
+                    thumbColor="#ffffff"
+                  />
                 </View>
-                <Switch
-                  value={autoUpdateProducts}
-                  onValueChange={setAutoUpdateProducts}
-                  trackColor={{ false: '#cbd5e1', true: '#0f172a' }}
-                  thumbColor="#ffffff"
-                />
-              </View>
 
-              <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Total Order Value:</Text>
-                <Text style={styles.totalValue}>{formatINR(orderTotalAmount)}</Text>
-              </View>
+                <View style={styles.totalRow}>
+                  <Text style={styles.totalLabel}>Total Order Value:</Text>
+                  <Text style={styles.totalValue}>{formatINR(orderTotalAmount)}</Text>
+                </View>
 
-              <View style={styles.actionButtonsRow}>
-                <TouchableOpacity
-                  style={styles.cancelBtn}
-                  onPress={onClose}
-                  disabled={saving}
-                >
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
-                </TouchableOpacity>
+                <View style={styles.actionButtonsRow}>
+                  <TouchableOpacity
+                    style={styles.cancelBtn}
+                    onPress={onClose}
+                    disabled={saving}
+                  >
+                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                  </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={[styles.saveBtn, saving && { opacity: 0.6 }]}
-                  onPress={handleSave}
-                  disabled={saving}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="checkmark-circle-outline" size={18} color="#ffffff" />
-                  <Text style={styles.saveBtnText}>
-                    {saving ? 'Saving...' : 'Save & Update'}
-                  </Text>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+                    onPress={handleSave}
+                    disabled={saving}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="checkmark-circle-outline" size={18} color="#ffffff" />
+                    <Text style={styles.saveBtnText}>
+                      {saving ? 'Saving...' : 'Save & Update'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-          </View>
+            </ScrollView>
+          </SafeAreaView>
         </KeyboardAvoidingView>
       </View>
     </Modal>
@@ -370,7 +369,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '92%',
-    paddingBottom: 24,
+    paddingBottom: 12,
   },
   headerRow: {
     flexDirection: 'row',
@@ -426,9 +425,7 @@ const styles = StyleSheet.create({
     color: '#0369a1',
     lineHeight: 17,
   },
-  itemsScrollView: {
-    maxHeight: 380,
-  },
+
   itemsContent: {
     paddingHorizontal: 16,
     paddingVertical: 8,

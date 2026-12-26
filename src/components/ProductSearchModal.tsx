@@ -1,6 +1,9 @@
+import { displayName } from '../utils/gujarati';
 import React, { useState } from 'react';
 import {
   FlatList,
+  KeyboardAvoidingView,
+  Platform,
   Modal,
   StyleSheet,
   Text,
@@ -8,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { Product, ProductUnit } from '../types';
@@ -26,6 +30,7 @@ export const ProductSearchModal: React.FC<ProductSearchModalProps> = ({
   onSelectProduct,
   existingProductIds = [],
 }) => {
+  const insets = useSafeAreaInsets();
   const { products, addProduct } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddingNew, setIsAddingNew] = useState(false);
@@ -41,11 +46,11 @@ export const ProductSearchModal: React.FC<ProductSearchModalProps> = ({
   };
 
   const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
+    [p.name, displayName(p)].some(n => n.toLowerCase().includes(searchQuery.toLowerCase().trim()))
   );
 
   const exactMatch = products.some(
-    (p) => p.name.toLowerCase() === searchQuery.trim().toLowerCase()
+    (p) => [p.name, displayName(p)].some(n => n.toLowerCase() === searchQuery.trim().toLowerCase())
   );
 
   const handleQuickAddAndSelect = async (nameToUse: string) => {
@@ -71,8 +76,11 @@ export const ProductSearchModal: React.FC<ProductSearchModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={[styles.container, { paddingBottom: insets.bottom }]}>
           {/* Header */}
           <View style={styles.header}>
             <View>
@@ -119,6 +127,8 @@ export const ProductSearchModal: React.FC<ProductSearchModalProps> = ({
 
           {/* Product List */}
           <FlatList
+            style={{ flex: 1 }}
+            keyboardDismissMode="on-drag"
             data={filteredProducts}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
@@ -136,7 +146,7 @@ export const ProductSearchModal: React.FC<ProductSearchModalProps> = ({
                 >
                   <View style={styles.productInfo}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={styles.productName}>{item.name}</Text>
+                      <Text style={styles.productName}>{displayName(item)}{displayName(item) !== item.name ? " · " + item.name : ""}</Text>
                       {inOrder && (
                         <View style={styles.overrideBadgeSmall}>
                           <Text style={styles.overrideBadgeSmallText}>Override</Text>
@@ -170,7 +180,7 @@ export const ProductSearchModal: React.FC<ProductSearchModalProps> = ({
             }
           />
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

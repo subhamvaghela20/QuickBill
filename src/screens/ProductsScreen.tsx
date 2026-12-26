@@ -1,7 +1,12 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { displayName, translate } from '../utils/gujarati';
 import React, { useState } from 'react';
 import {
   Alert,
   FlatList,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
   Modal,
   StyleSheet,
   Text,
@@ -27,6 +32,7 @@ export const ProductsScreen: React.FC = () => {
 
   // Edit product state
   const [editProduct, setEditProduct] = useState<Product | null>(null);
+  const [guName, setGuName] = useState('');
   const [editProdName, setEditProdName] = useState('');
   const [editProdRate, setEditProdRate] = useState('');
   const [editProdUnit, setEditProdUnit] = useState<ProductUnit>('kg');
@@ -39,6 +45,7 @@ export const ProductsScreen: React.FC = () => {
   const handleOpenEdit = (prod: Product) => {
     setEditProduct(prod);
     setEditProdName(prod.name);
+    setGuName(prod.gujaratiName || '');
     setEditProdRate(prod.defaultRatePerKg ? prod.defaultRatePerKg.toString() : '');
     setEditProdUnit(prod.unit || 'kg');
     setEditProdCategory(prod.category || 'Vegetables');
@@ -53,6 +60,7 @@ export const ProductsScreen: React.FC = () => {
     const rate = parseFloat(editProdRate) || undefined;
     await updateProduct(editProduct.id, {
       name: editProdName.trim(),
+      gujaratiName: guName.trim(),
       category: editProdCategory,
       defaultRatePerKg: rate,
       unit: editProdUnit,
@@ -87,7 +95,7 @@ export const ProductsScreen: React.FC = () => {
   };
 
   const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
+    [p.name, displayName(p)].some(n => n.toLowerCase().includes(searchQuery.toLowerCase().trim()))
   );
 
   const handleAddNew = async () => {
@@ -185,7 +193,7 @@ export const ProductsScreen: React.FC = () => {
               activeOpacity={0.7}
             >
               <View style={{ flex: 1, paddingRight: 6 }}>
-                <Text style={styles.productName}>{item.name}</Text>
+                <Text style={styles.productName}>{displayName(item)}{displayName(item) !== item.name ? " · " + item.name : ""}</Text>
                 <Text style={styles.categoryText}>
                   {item.category || 'General'} • Unit:{' '}
                   <Text style={{ fontWeight: '700', color: '#0f172a' }}>{item.unit || 'kg'}</Text>
@@ -262,11 +270,11 @@ export const ProductsScreen: React.FC = () => {
           transparent
           onRequestClose={() => setInspectProduct(null)}
         >
-          <View style={styles.modalOverlay}>
+          <SafeAreaView style={styles.modalOverlay}>
             <View style={styles.trendCard}>
               <View style={styles.trendHeader}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.trendTitle}>{inspectProduct.name}</Text>
+                  <Text style={styles.trendTitle}>{displayName(inspectProduct)}</Text>
                   <Text style={styles.trendSubtitle}>
                     {inspectProduct.category || 'General'} • Unit: {inspectProduct.unit || 'kg'}
                   </Text>
@@ -462,7 +470,7 @@ export const ProductsScreen: React.FC = () => {
                 />
               )}
             </View>
-          </View>
+          </SafeAreaView>
         </Modal>
       )}
 
@@ -473,91 +481,98 @@ export const ProductsScreen: React.FC = () => {
         transparent
         onRequestClose={() => setAddModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.addModalCard}>
-            <Text style={styles.addModalTitle}>Add New Product</Text>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <SafeAreaView style={styles.modalOverlay}>
+            <ScrollView
+              style={{ width: '100%', maxHeight: '100%', flexGrow: 0 }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              contentContainerStyle={styles.addModalCard}
+            >
+              <Text style={styles.addModalTitle}>Add New Product</Text>
 
-            <Text style={styles.inputLabel}>Product Name *</Text>
-            <TextInput
-              style={styles.modalTextInput}
-              placeholder="e.g. Almonds (बादाम)"
-              value={newProdName}
-              onChangeText={setNewProdName}
-              autoFocus
-            />
+              <Text style={styles.inputLabel}>Product Name *</Text>
+              <TextInput
+                style={styles.modalTextInput}
+                placeholder="e.g. Almonds (बादाम)"
+                value={newProdName}
+                onChangeText={setNewProdName}
+                autoFocus
+              />
 
-            <Text style={styles.inputLabel}>Measurement Unit *</Text>
-            <View style={styles.unitPillsRow}>
-              {(['kg', 'Bag', 'Tin'] as ProductUnit[]).map((u) => (
-                <TouchableOpacity
-                  key={u}
-                  style={[
-                    styles.unitPill,
-                    newProdUnit === u && styles.unitPillActive,
-                  ]}
-                  onPress={() => setNewProdUnit(u)}
-                >
-                  <Text
+              <Text style={styles.inputLabel}>Measurement Unit *</Text>
+              <View style={styles.unitPillsRow}>
+                {(['kg', 'Bag', 'Tin'] as ProductUnit[]).map((u) => (
+                  <TouchableOpacity
+                    key={u}
                     style={[
-                      styles.unitPillText,
-                      newProdUnit === u && styles.unitPillTextActive,
+                      styles.unitPill,
+                      newProdUnit === u && styles.unitPillActive,
                     ]}
+                    onPress={() => setNewProdUnit(u)}
                   >
-                    {u === 'kg' ? 'kg (Kilogram)' : u === 'Bag' ? 'Bag (बोरी / कट्टा)' : 'Tin (तेल का डिब्बा)'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.unitPillText,
+                        newProdUnit === u && styles.unitPillTextActive,
+                      ]}
+                    >
+                      {u === 'kg' ? 'kg (Kilogram)' : u === 'Bag' ? 'Bag (बोरी / कट्टा)' : 'Tin (तेल का डिब्बा)'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
 
-            <Text style={styles.inputLabel}>Default Price per {newProdUnit} (₹ optional)</Text>
-            <TextInput
-              style={styles.modalTextInput}
-              placeholder={newProdUnit === 'Bag' ? 'e.g. 1450' : newProdUnit === 'Tin' ? 'e.g. 2350' : 'e.g. 850'}
-              keyboardType="numeric"
-              value={newProdRate}
-              onChangeText={setNewProdRate}
-            />
+              <Text style={styles.inputLabel}>Default Price per {newProdUnit} (₹ optional)</Text>
+              <TextInput
+                style={styles.modalTextInput}
+                placeholder={newProdUnit === 'Bag' ? 'e.g. 1450' : newProdUnit === 'Tin' ? 'e.g. 2350' : 'e.g. 850'}
+                keyboardType="numeric"
+                value={newProdRate}
+                onChangeText={setNewProdRate}
+              />
 
-            <Text style={styles.inputLabel}>Category</Text>
-            <View style={styles.categoryPills}>
-              {['Vegetables', 'Fruits', 'Grains', 'Oil (तेल)', 'Flour / Loth (आटा)', 'Grocery', 'Dry Fruits'].map((cat) => (
-                <TouchableOpacity
-                  key={cat}
-                  style={[
-                    styles.catPill,
-                    newProdCategory === cat && styles.catPillActive,
-                  ]}
-                  onPress={() => {
-                    setNewProdCategory(cat);
-                    if (cat.includes('Oil')) setNewProdUnit('Tin');
-                    if (cat.includes('Loth') || cat.includes('Flour')) setNewProdUnit('Bag');
-                  }}
-                >
-                  <Text
+              <Text style={styles.inputLabel}>Category</Text>
+              <View style={styles.categoryPills}>
+                {['Vegetables', 'Fruits', 'Grains', 'Oil (तेल)', 'Flour / Loth (आटा)', 'Grocery', 'Dry Fruits'].map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
                     style={[
-                      styles.catPillText,
-                      newProdCategory === cat && styles.catPillTextActive,
+                      styles.catPill,
+                      newProdCategory === cat && styles.catPillActive,
                     ]}
+                    onPress={() => {
+                      setNewProdCategory(cat);
+                      if (cat.includes('Oil')) setNewProdUnit('Tin');
+                      if (cat.includes('Loth') || cat.includes('Flour')) setNewProdUnit('Bag');
+                    }}
                   >
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.catPillText,
+                        newProdCategory === cat && styles.catPillTextActive,
+                      ]}
+                    >
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setAddModalVisible(false)}
-              >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.saveProdBtn} onPress={handleAddNew}>
-                <Text style={styles.saveProdBtnText}>Save Product</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
+              <View style={styles.modalActions}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setAddModalVisible(false)}
+                >
+                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.saveProdBtn} onPress={handleAddNew}>
+                  <Text style={styles.saveProdBtnText}>Save Product</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </SafeAreaView>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Edit Product Modal */}
@@ -567,95 +582,110 @@ export const ProductsScreen: React.FC = () => {
         transparent
         onRequestClose={() => setEditProduct(null)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.addModalCard}>
-            <View style={styles.modalHeaderRow}>
-              <Text style={styles.addModalTitle}>Edit Product</Text>
-              <TouchableOpacity onPress={() => setEditProduct(null)}>
-                <Ionicons name="close" size={22} color="#64748b" />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.inputLabel}>Product Name *</Text>
-            <TextInput
-              style={styles.modalTextInput}
-              placeholder="e.g. Almonds (बादाम)"
-              value={editProdName}
-              onChangeText={setEditProdName}
-            />
-
-            <Text style={styles.inputLabel}>Measurement Unit *</Text>
-            <View style={styles.unitPillsRow}>
-              {(['kg', 'Bag', 'Tin'] as ProductUnit[]).map((u) => (
-                <TouchableOpacity
-                  key={u}
-                  style={[
-                    styles.unitPill,
-                    editProdUnit === u && styles.unitPillActive,
-                  ]}
-                  onPress={() => setEditProdUnit(u)}
-                >
-                  <Text
-                    style={[
-                      styles.unitPillText,
-                      editProdUnit === u && styles.unitPillTextActive,
-                    ]}
-                  >
-                    {u === 'kg' ? 'kg (Kilogram)' : u === 'Bag' ? 'Bag (बोरी / कट्टा)' : 'Tin (तेल का डिब्बा)'}
-                  </Text>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <SafeAreaView style={styles.modalOverlay}>
+            <ScrollView
+              style={{ width: '100%', maxHeight: '100%', flexGrow: 0 }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              contentContainerStyle={styles.addModalCard}
+            >
+              <View style={styles.modalHeaderRow}>
+                <Text style={styles.addModalTitle}>Edit Product</Text>
+                <TouchableOpacity onPress={() => setEditProduct(null)}>
+                  <Ionicons name="close" size={22} color="#64748b" />
                 </TouchableOpacity>
-              ))}
-            </View>
+              </View>
 
-            <Text style={styles.inputLabel}>Default Price per {editProdUnit} (₹ optional)</Text>
-            <TextInput
-              style={styles.modalTextInput}
-              placeholder={editProdUnit === 'Bag' ? 'e.g. 1450' : editProdUnit === 'Tin' ? 'e.g. 2350' : 'e.g. 850'}
-              keyboardType="numeric"
-              value={editProdRate}
-              onChangeText={setEditProdRate}
-            />
+              <Text style={styles.inputLabel}>Product Name *</Text>
+              <TextInput
+                style={styles.modalTextInput}
+                placeholder="e.g. Almonds (बादाम)"
+                value={editProdName}
+                onChangeText={setEditProdName}
+              />
 
-            <Text style={styles.inputLabel}>Category</Text>
-            <View style={styles.categoryPills}>
-              {['Vegetables', 'Fruits', 'Grains', 'Oil (तेल)', 'Flour / Loth (आटा)', 'Grocery', 'Dry Fruits'].map((cat) => (
-                <TouchableOpacity
-                  key={cat}
-                  style={[
-                    styles.catPill,
-                    editProdCategory === cat && styles.catPillActive,
-                  ]}
-                  onPress={() => {
-                    setEditProdCategory(cat);
-                    if (cat.includes('Oil')) setEditProdUnit('Tin');
-                    if (cat.includes('Loth') || cat.includes('Flour')) setEditProdUnit('Bag');
-                  }}
-                >
-                  <Text
+              <Text style={styles.inputLabel}>Gujarati name · ગુજરાતી નામ</Text>
+              <TextInput
+                style={styles.modalTextInput}
+                value={guName}
+                onChangeText={setGuName}
+                placeholder={translate(editProdName) === editProdName ? 'ગુજરાતી નામ લખો' : translate(editProdName)}
+              />
+
+              <Text style={styles.inputLabel}>Measurement Unit *</Text>
+              <View style={styles.unitPillsRow}>
+                {(['kg', 'Bag', 'Tin'] as ProductUnit[]).map((u) => (
+                  <TouchableOpacity
+                    key={u}
                     style={[
-                      styles.catPillText,
-                      editProdCategory === cat && styles.catPillTextActive,
+                      styles.unitPill,
+                      editProdUnit === u && styles.unitPillActive,
                     ]}
+                    onPress={() => setEditProdUnit(u)}
                   >
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.unitPillText,
+                        editProdUnit === u && styles.unitPillTextActive,
+                      ]}
+                    >
+                      {u === 'kg' ? 'kg (Kilogram)' : u === 'Bag' ? 'Bag (बोरी / कट्टा)' : 'Tin (तेल का डिब्बा)'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setEditProduct(null)}
-              >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.saveProdBtn} onPress={handleSaveEdit}>
-                <Text style={styles.saveProdBtnText}>Save Changes</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
+              <Text style={styles.inputLabel}>Default Price per {editProdUnit} (₹ optional)</Text>
+              <TextInput
+                style={styles.modalTextInput}
+                placeholder={editProdUnit === 'Bag' ? 'e.g. 1450' : editProdUnit === 'Tin' ? 'e.g. 2350' : 'e.g. 850'}
+                keyboardType="numeric"
+                value={editProdRate}
+                onChangeText={setEditProdRate}
+              />
+
+              <Text style={styles.inputLabel}>Category</Text>
+              <View style={styles.categoryPills}>
+                {['Vegetables', 'Fruits', 'Grains', 'Oil (तेल)', 'Flour / Loth (आटा)', 'Grocery', 'Dry Fruits'].map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[
+                      styles.catPill,
+                      editProdCategory === cat && styles.catPillActive,
+                    ]}
+                    onPress={() => {
+                      setEditProdCategory(cat);
+                      if (cat.includes('Oil')) setEditProdUnit('Tin');
+                      if (cat.includes('Loth') || cat.includes('Flour')) setEditProdUnit('Bag');
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.catPillText,
+                        editProdCategory === cat && styles.catPillTextActive,
+                      ]}
+                    >
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={styles.modalActions}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setEditProduct(null)}
+                >
+                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.saveProdBtn} onPress={handleSaveEdit}>
+                  <Text style={styles.saveProdBtnText}>Save Changes</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </SafeAreaView>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -718,7 +748,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 12,
     paddingTop: 4,
-    paddingBottom: 100,
+    paddingBottom: 20,
   },
   productCard: {
     flexDirection: 'row',

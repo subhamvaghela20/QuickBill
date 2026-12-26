@@ -25,7 +25,7 @@ interface AppContextType {
   ) => Promise<Product>;
   updateProduct: (
     id: string,
-    updates: { name: string; category?: string; defaultRatePerKg?: number; unit?: ProductUnit }
+    updates: { name: string; gujaratiName?: string; category?: string; defaultRatePerKg?: number; unit?: ProductUnit }
   ) => Promise<Product>;
   deleteProduct: (id: string) => Promise<void>;
   savePurchaseOrder: (orderData: {
@@ -126,7 +126,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateProduct = async (
     id: string,
-    updates: { name: string; category?: string; defaultRatePerKg?: number; unit?: ProductUnit }
+    updates: { name: string; gujaratiName?: string; category?: string; defaultRatePerKg?: number; unit?: ProductUnit }
   ): Promise<Product> => {
     let updatedProduct: Product | undefined;
     const today = new Date().toISOString().split('T')[0];
@@ -168,6 +168,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updatedProduct = {
           ...p,
           name: updates.name.trim(),
+          gujaratiName: updates.gujaratiName?.trim() || undefined,
           category: updates.category || p.category,
           defaultRatePerKg: updates.defaultRatePerKg,
           previousRatePerKg: rateChanged && prevRate !== undefined ? prevRate : p.previousRatePerKg,
